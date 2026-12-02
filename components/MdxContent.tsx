@@ -25,17 +25,42 @@ export interface QuestionProps extends QuizPropsBase {
   attempts?: number;
 }
 
-const Video = ({src, allow}: {src: string, allow?: string | undefined}) =>
-    <div className="youtube-video">
-      <iframe
-        width="853"
-        height="480"
-        src={src}
-        allow={allow}
-        allowFullScreen
-        title="Embedded video"
-      />
-    </div>;
+const Video = ({src, allow, width}: {
+  src: string,
+  allow?: string | undefined,
+  width?: "full" | "expand" | "overlay" | undefined
+}) => {
+  if (src.startsWith("https:")) {
+    return (
+      <div className="youtube-video">
+        <iframe
+          width="853"
+          height="480"
+          src={src}
+          allow={allow}
+          allowFullScreen
+          title="Embedded video"
+        />
+      </div>
+    );
+  }
+
+  const [playing, setPlaying] = React.useState(false);
+  const className =
+    width === "full" || width === "expand" && playing ? "full-width"
+      : width === "overlay" ? `video-overlay ${playing ? "visible" : ""}`
+        : undefined;
+  return (
+    <div className={className}>
+      <video controls playsInline
+             onPlay={() => setPlaying(true)}
+             onPause={() => setPlaying(false)}
+      >
+        <source src={src} type="video/mp4"/>
+      </video>
+    </div>
+  );
+}
 
 export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
   content: string;
@@ -157,6 +182,7 @@ export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
       );
     },
 
+    Video,
     YouTube: ({embedId}: {embedId: string}) =>
       <Video
         src={`https://www.youtube.com/embed/${embedId}`}
