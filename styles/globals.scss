@@ -63,6 +63,59 @@ $gap: var(--gap);
   margin-left: calc(-1 * $aside-width - $gap) !important;
 }
 
+.video-overlay {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgb(0 0 0 / 80%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms ease;
+  }
+
+  &.visible {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+
+    &::before {
+      opacity: 1;
+    }
+
+  }
+
+  video {
+    width: 100%;
+    max-height: 90vh;
+    z-index: 1001;
+    object-fit: contain;
+    transition: width 300ms ease, transform 300ms ease;
+  }
+
+  &.visible video {
+    width: 100%;
+    max-width: 1200px;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-overlay,
+  .video-overlay video {
+    transition: none;
+  }
+}
+
+
 [data-retina] + p img,
 [data-retina] + img {
   zoom: 0.5;
