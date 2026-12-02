@@ -45,16 +45,45 @@ const Video = ({src, allow, width}: {
     );
   }
 
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+
+  const close = () => {
+    videoRef.current?.pause();
+    setPlaying(false);
+  };
+
   const [playing, setPlaying] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!playing) {
+      return;
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        close();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [playing]);
+
   const className =
     width === "full" || width === "expand" && playing ? "full-width"
       : width === "overlay" ? `video-overlay ${playing ? "visible" : ""}`
         : undefined;
   return (
-    <div className={className}>
-      <video controls playsInline
-             onPlay={() => setPlaying(true)}
-             onPause={() => setPlaying(false)}
+    <div
+      className={className}
+      onClick={width === "overlay" && playing ? close : undefined}
+    >
+      <video
+        ref={videoRef}
+        controls playsInline
+        onClick={e => e.stopPropagation()}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
       >
         <source src={src} type="video/mp4"/>
       </video>
