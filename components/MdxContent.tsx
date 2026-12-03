@@ -54,19 +54,12 @@ const Video = ({src, allow, width}: {
 
   const [playing, setPlaying] = React.useState(false);
 
+  const backgroundRef = React.useRef<HTMLDivElement>(null);
+
   React.useEffect(() => {
-    if (!playing) {
-      return;
+    if (playing) {
+      backgroundRef.current?.focus();
     }
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        close();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
   }, [playing]);
 
   const className =
@@ -76,14 +69,37 @@ const Video = ({src, allow, width}: {
   return (
     <div
       className={className}
-      onClick={width === "overlay" && playing ? close : undefined}
     >
+      <div
+        className="video-overlay-background"
+        ref={backgroundRef}
+        tabIndex={-1}
+        onClick={close}
+        onBlur={() => {
+          if (playing) {
+            requestAnimationFrame(() => backgroundRef.current?.focus());
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+          }
+        }}
+      />
+      <button
+        className="video-overlay-close"
+        onClick={close}
+        aria-label="Close video"
+        title="Close video"
+      >
+        ×
+      </button>
       <video
         ref={videoRef}
         controls playsInline
-        onClick={e => e.stopPropagation()}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
       >
         <source src={src} type="video/mp4"/>
       </video>

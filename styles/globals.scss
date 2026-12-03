@@ -65,18 +65,6 @@ $gap: var(--gap);
 
 .video-overlay {
   position: relative;
-  isolation: isolate;
-
-  &::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background: rgb(0 0 0 / 80%);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 300ms ease;
-  }
 
   &.visible {
     position: fixed;
@@ -86,17 +74,31 @@ $gap: var(--gap);
     align-items: center;
     justify-content: center;
     padding: 2rem;
+    isolation: isolate;
+  }
 
-    &::before {
-      opacity: 1;
+  .video-overlay-background {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: rgb(0 0 0 / 80%);
+    opacity: 0;
+    transition: opacity 300ms ease;
+
+    &:focus {
+        outline: none;
     }
+  }
 
+  &.visible .video-overlay-background {
+    opacity: 1;
   }
 
   video {
+    position: relative;
+    z-index: 1;
     width: 100%;
     max-height: 90vh;
-    z-index: 1001;
     object-fit: contain;
     transition: width 300ms ease, transform 300ms ease;
   }
@@ -105,6 +107,41 @@ $gap: var(--gap);
     width: 100%;
     max-width: 1200px;
     transform: scale(1);
+  }
+}
+
+.video-overlay-close {
+  display: none;
+
+  .visible & {
+    display: block;
+    position: fixed;
+    top: 1rem;
+    right: 1.5rem;
+    z-index: 2;
+
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+
+    background: rgb(0 0 0 / 50%);
+    color: white;
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(0 0 0 / 80%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-overlay .video-overlay-background,
+  .video-overlay video {
+    transition: none;
   }
 }
 
