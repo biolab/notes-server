@@ -75,11 +75,6 @@ const Video = ({src, allow, width}: {
         ref={backgroundRef}
         tabIndex={-1}
         onClick={close}
-        onBlur={() => {
-          if (playing) {
-            requestAnimationFrame(() => backgroundRef.current?.focus());
-          }
-        }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
