@@ -3,6 +3,7 @@ import type { Root } from "hast";
 import { Expression, parseExpressionAt } from "acorn";
 
 import dictJson from "@/i18n/dict";
+import { LinkList } from "@/types";
 
 
 const dict: Record<string, any> = dictJson;
@@ -27,15 +28,26 @@ export const replacer = ({language, extra_replacements}: {language: string, extr
 }
 
 
-export const addRelativeDir = ({relativeDir}: {relativeDir: string}) => () => (tree: Root) => {
+export const addRelativeDir = ({relativeDir, links}: {
+  relativeDir: string,
+  links?: LinkList | null
+}) => () => (tree: Root) => {
   const publisher = relativeDir.split("/")[0];
   const pubStart = `/${publisher}/`;
-  const updatedLink = (url: string) =>
-    url.includes(":") && !/https?:\/\//.test(url) ? url
-    : /https?:\/\//.test(url) || url.startsWith(pubStart) || url[0] === "#" ? url
-    : url.startsWith("//") ? url.slice(1)
-    : url.startsWith("/") ? `/${publisher}${url}`
-    : `/${relativeDir}/${url}`;
+  const updatedLink = (url: string) => {
+    const link = url.includes(":") && !/https?:\/\//.test(url) ? url
+      : /https?:\/\//.test(url) || url.startsWith(pubStart) || url[0] === "#" ? url
+      : url.startsWith("//") ? url.slice(1)
+      : url.startsWith("/") ? `/${publisher}${url}`
+      : `/${relativeDir}/${url}`;
+    if (links && (/https?:/.test(link) || link.startsWith("/"))) {
+      if (!links[link]) {
+        links[link] = [];
+      }
+      links[link].push(relativeDir);
+    }
+    return link;
+  }
 
   visit(
     tree,
