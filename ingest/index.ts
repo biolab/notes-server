@@ -1,4 +1,4 @@
-import { statSync } from "fs";
+import { writeFileSync, statSync } from "fs";
 import path from "path";
 import sqlite3 from "sqlite3";
 import { open } from "sqlite";
@@ -12,6 +12,7 @@ import { getLoginMails } from "@/ingest/mail";
 import { joinedPath, readPublicDir } from "@/ingest/paths";
 import { broadcastReload, getDevWebSocketServer } from "@/ingest/devWebSocket";
 import { CONFIG } from "@/utils/config";
+import { LinkList } from "@/types";
 
 const updateMutex = new Mutex();
 
@@ -47,6 +48,7 @@ export async function updateDb(
   prefix: string,
   check=false,
   force=false,
+  linksFile="",
   dev=false
 ) {
   const db = await open({
@@ -58,6 +60,7 @@ export async function updateDb(
   await migrate(db);
   let anyErrors = false;
 
+  const links: LinkList | null = linksFile ? {} : null;
   const prefixes = prefix ? [prefix]
     : readPublicDir()
       .filter((entry) =>
@@ -89,7 +92,7 @@ export async function updateDb(
     const doUpdate = async () => {
       let res: number | boolean = false;
       try {
-        res = await updatePaths(bookPaths, collectionPaths, resourcePaths, mailPaths, db, buildId, prevBuild, prefix);
+        res = await updatePaths(bookPaths, collectionPaths, resourcePaths, mailPaths, db, buildId, prevBuild, prefix, links);
       } catch (e) {
         console.error(`Error updating ${prefix}:`, e);
         await db.exec("ROLLBACK").catch(() => {});
@@ -114,6 +117,13 @@ export async function updateDb(
 
   if ((!prefix || prefixes.includes("/")) && !check) {
     await updateRoot(db);
+  }
+
+  if (links) {
+    writeFileSync(
+      linksFile,
+      Object.entries(links).map(([url, dirs]) => `${url} <= ${dirs.join(", ")}`).sort().join("\n")
+    );
   }
 
   if (anyErrors) {

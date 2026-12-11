@@ -12,7 +12,7 @@ import { MailPath } from "@/ingest/mail";
 import { inheritableResourcesFromPath } from "@/ingest/inheritables";
 import {joinedPath} from "@/ingest/paths";
 import {load} from "js-yaml";
-import { UnlockChaptersOnAnswersOptions, InheritableResources } from "@/types";
+import { UnlockChaptersOnAnswersOptions, InheritableResources, LinkList } from "@/types";
 
 const extractBookQuestions = async (
   book: RawBookDef,
@@ -124,6 +124,7 @@ const checkQuestions = async (
 const checkBooks = async (
   books: RawBookDef[],
   db: Database,
+  links: LinkList | null
 ) => {
   for (const book of books) {
     if (book.frontmatter.groups && book.frontmatter.tokens) {
@@ -145,7 +146,7 @@ const checkBooks = async (
       // Check that book content can be serialized
       await catchErrors(book.slug, async () =>
         await serializedContent(
-          book.mdxContent, book.frontmatter.language, book.slug,
+          book.mdxContent, book.frontmatter.language, book.slug, links,
           ["Question"])
       );
 
@@ -153,7 +154,7 @@ const checkBooks = async (
       for (const {mdxContent, chapterPath} of book.chapters) {
         if (mdxContent !== null) {
           await catchErrors(chapterPath, async () =>
-            serializedContent(mdxContent, book.frontmatter.language, chapterPath)
+            serializedContent(mdxContent, book.frontmatter.language, chapterPath, links)
           );
         }
       }
@@ -251,7 +252,8 @@ const assignLanguages = (
 const checkCollections = async (
   collections: RawCollectionDef[],
   allCollectionSlugs: Set<string>,
-  allBookSlugs: Set<string>
+  allBookSlugs: Set<string>,
+  links: LinkList | null
 ) => {
   for (const collection of collections) {
     // Check that collection content can be serialized
@@ -260,6 +262,7 @@ const checkCollections = async (
         collection.mdxContent,
         collection.frontmatter.language,
         collection.slug,
+        links,
         ["Question"])
     );
 
@@ -655,6 +658,7 @@ export const updatePaths = async (
   buildId_: number | null | "new",
   prevBuild: Date,
   pathPrefix: string,
+  links: LinkList | null
 ): Promise<boolean | number> => {
   resetError();
 
@@ -673,9 +677,9 @@ export const updatePaths = async (
   const allCollectionSlugs = new Set(collections.map(({ slug }) => slug));
 
   assignLanguages(collections, books);
-  await checkBooks(books, db);
+  await checkBooks(books, db, links);
   await checkQuestions(books, allBookSlugs, db, pathPrefix);
-  await checkCollections(collections, allCollectionSlugs, allBookSlugs);
+  await checkCollections(collections, allCollectionSlugs, allBookSlugs, links);
   const redirections = gatherRedirections(pathPrefix);
 
   printWarnings();
@@ -713,6 +717,7 @@ export const updatePaths = async (
   // to access the database, hence it must come after the transaction to
   // make sure the changes are committed and to avoid locking issues.
   await updateRedirections(db, buildId, pathPrefix, redirections);
+
   return buildId;
 };
 

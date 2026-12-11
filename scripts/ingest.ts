@@ -34,10 +34,11 @@ program
   .option("--dev", "Run in development mode", false)
   .option("--recreate", "Recreate the database from scratch", false)
   .option("-f, --force", "Force parsing of unchanged files", false)
+  .option("-l, --links <file>", "Output a list of links found in the parsed files", "")
   .option("-c, --check", "Check, but don't update the database", false)
 
 program.parse(process.argv);
-const { path: prefix, dev, recreate, force, check } = program.opts();
+const { path: prefix, dev, recreate, force, check, links: linksFile } = program.opts();
 
 if (prefix !== "/" && (prefix.includes("/") || prefix.includes("\\"))) {
   console.error("Error: The path may contain only a top-level directory name.");
@@ -49,6 +50,10 @@ if (check && recreate) {
 }
 if (dev && check) {
   console.error("Error: --dev is incompatible with --check.");
+  process.exit(1);
+}
+if (dev && linksFile) {
+  console.error("Error: --dev is incompatible with --links.");
   process.exit(1);
 }
 
@@ -72,7 +77,7 @@ const ask = (question: string): Promise<string> => {
     await rebuildDatabase();
   }
 
-  await updateDb(prefix, check, force, dev).catch((err) => {
+  await updateDb(prefix, check, force, linksFile, dev).catch((err) => {
     console.error("Error:", err);
     process.exit(1);
   });

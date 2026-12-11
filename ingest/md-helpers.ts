@@ -20,7 +20,7 @@ import {
 } from "./plugins";
 import { getImageSize } from "./getImageSize";
 import { isDirectory, joinedPath, readPublicDir } from "./paths";
-import {ChapterFrontmatter, CollectionFrontmatter, RawBookFrontmatter} from "@/types";
+import { ChapterFrontmatter, CollectionFrontmatter, LinkList, RawBookFrontmatter } from "@/types";
 
 
 export type QuestionDefaults = {
@@ -178,6 +178,7 @@ const rehypeExpressiveCodeOptions = {
 
 export const serializedContent = async (
   source: string, language: string, relativePath: string,
+  links: LinkList | null = null,
   forbidden: string[] = []
 ) => {
   const relativeDir = /.*\.mdx?$/.test(relativePath) ? path.dirname(relativePath) : relativePath;
@@ -195,7 +196,7 @@ export const serializedContent = async (
     ],
     rehypePlugins: [
       rehypeKatex,
-      addRelativeDir( { relativeDir }),
+      addRelativeDir( { relativeDir, links }),
       getImageSize,
       rewriteQuestions,
       [rehypeExpressiveCode, rehypeExpressiveCodeOptions],

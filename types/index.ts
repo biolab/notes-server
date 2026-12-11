@@ -106,3 +106,6 @@ export type InheritableResources = {
   path: string;
   db: boolean;
 }[];
+
+
+export type LinkList = {[url: string]: string[]};
