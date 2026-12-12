@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:e2e:mobile": "playwright test --project=mobile-webkit-iphone",
     "ingest": "ts-node -r tsconfig-paths/register --project tsconfig.scripts.json scripts/ingest.ts",
+    "check-links": "bash scripts/check-links.sh",
     "check-translations": "ts-node -r tsconfig-paths/register --project tsconfig.scripts.json scripts/check-translations.ts",
     "move": "ts-node -r tsconfig-paths/register --project tsconfig.scripts.json scripts/move.ts"
   },
