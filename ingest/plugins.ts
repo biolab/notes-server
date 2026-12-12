@@ -34,13 +34,15 @@ export const addRelativeDir = ({relativeDir, links}: {
 }) => () => (tree: Root) => {
   const publisher = relativeDir.split("/")[0];
   const pubStart = `/${publisher}/`;
-  const updatedLink = (url: string) => {
+  const updatedLink = (rawUrl: string) => {
+    const noCheck = rawUrl.endsWith("#NO-CHECK");
+    const url = noCheck ? rawUrl.slice(0, -9) : rawUrl;
     const link = url.includes(":") && !/https?:\/\//.test(url) ? url
       : /https?:\/\//.test(url) || url.startsWith(pubStart) || url[0] === "#" ? url
       : url.startsWith("//") ? url.slice(1)
       : url.startsWith("/") ? `/${publisher}${url}`
       : `/${relativeDir}/${url}`;
-    if (links && (/https?:/.test(link) || link.startsWith("/"))) {
+    if (links && !noCheck && (/https?:/.test(link) || link.startsWith("/"))) {
       if (!links[link]) {
         links[link] = [];
       }

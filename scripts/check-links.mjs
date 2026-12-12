@@ -200,7 +200,7 @@ const main = async () => {
   if (brokenLinks.length === 0) {
     console.log(`\n${green}${bold}All links are valid.\n${reset}`);
   } else {
-    console.log(`\n${red}${bold}Found broken links.\n${reset}`);
+    console.log(`\n${red}${bold}Found ${brokenLinks.length} broken links.\n${reset}`);
     console.log(Object.entries(results)
       .filter(([, [, ok]]) => !ok)
       .map(([url, [status,, source]]) =>
