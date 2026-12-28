@@ -25,7 +25,7 @@ export function broadcastReload() {
   for (const client of wss.clients) {
     try {
       client.send("reload");
-    } catch (_) {
+    } catch {
     }
   }
 }

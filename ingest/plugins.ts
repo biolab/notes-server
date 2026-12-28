@@ -139,7 +139,7 @@ export const rewriteQuestions = () => (tree: Root) => {
         let ast: Expression;
         try {
           ast = parseExpressionAt(attr.value.value, 0, {ecmaVersion: "latest"});
-        } catch (e) {
+        } catch {
           throw new Error(`Failed to parse options: ${attr.value.value}`);
         }
         if (ast.type !== "ArrayExpression") {
