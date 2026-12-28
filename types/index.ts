@@ -47,7 +47,7 @@ export interface BookFrontmatterBase {
   requireLogin: boolean;
   quizThreshold?: number;
   unlockChaptersOnAnswers: UnlockChaptersOnAnswersType;
-  env: Record<string, any>;
+  env: Record<string, unknown>;
   chapters?: string[];
 }
 
@@ -108,4 +108,4 @@ export type InheritableResources = {
 }[];
 
 
-export type LinkList = {[url: string]: string[]};
+export type LinkList = {[url: string]: Set<string>};

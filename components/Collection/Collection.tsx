@@ -67,12 +67,7 @@ export const Collection = ({
     if (!user) {
       return;
     }
-    if (user.admin) {
-      setIsAdmin(true);
-    }
-    else {
-      isAdminFor({accessToken: user.accessToken, collectionId}).then(setIsAdmin);
-    }
+    isAdminFor({accessToken: user.accessToken, collectionId}).then(setIsAdmin);
   },
   [user, collectionId]);
 

@@ -4,6 +4,7 @@ import { checkMailExists, setTemporaryData, setUserGroupAndToken } from "@/api/u
 import { mailForPath, sendEmail } from "@/api/email";
 import { UserContext } from "@/context/UserContextProvider";
 import { useHasMounted } from "@/hooks/useHasMounted";
+import { Translator } from "@/i18n";
 
 
 function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
@@ -13,7 +14,7 @@ function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
   slug?: string;
   redirect?: string;
   groups?: [string, string][];
-  t: (key: string) => any;
+  t: Translator;
 }) {
   const hasMounted = useHasMounted();
   const { user } = React.useContext(UserContext);
@@ -40,7 +41,7 @@ function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
   const [state, stateDetail] = useMemo(() => message, [message]);
 
   const onSubmit = React.useCallback(
-    async (e: any, existing: boolean) => {
+    async (e: React.MouseEvent<HTMLButtonElement>, existing: boolean) => {
       e.preventDefault();
       if (!user) {
         return; // Should not happen
@@ -97,12 +98,13 @@ function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
           sendTo: email,
           subject: format(subject),
           text: format(plain),
-          html: html && format(html)
+          html: html ? format(html) : undefined
         })
-      } catch (error: any) {
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
         setMessage([
           "SEND_ERROR",
-          error?.message || t("login.send-email-fail")
+          message || t("login.send-email-fail")
         ]);
         return;
       }
@@ -238,7 +240,7 @@ function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
                   />
                   { state === "INVALID_TOKEN" &&
                     <p className="text-red-500" style={{margin: "8px"}}>
-                      { t("login.invalid-token")(askGroup) }
+                      { t<(askGroup: boolean | null) => string>("login.invalid-token")(askGroup) }
                     </p>
                   }
                 </div>

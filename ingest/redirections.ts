@@ -22,7 +22,7 @@ export const gatherRedirections = (prefix: string): [string, string][] => {
     redirs = load(readFileSync(joinedPath([prefix, "redirections.yml"]), "utf8"));
   }
   catch (e) {
-    logError(prefix, "Invalid redirections.yml");
+    logError(prefix, `Invalid redirections.yml: ${e instanceof Error ? e.message : e}`);
     return [];
   }
   if (!redirs) {

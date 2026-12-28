@@ -7,11 +7,10 @@ type TextQuestionProps = {
   setAnswer: (answer: string) => void;
   checker: ((option: string) => string | null) | undefined;
   onSubmit: ((answer: string) => void) | false;
-  setSubmitted: (submitted: boolean) => void;
 }
 
 export const BaseTextQuestion = (
-  {onSubmit, long, setSubmitted, checker, answer, setAnswer}
+  {onSubmit, long, checker, answer, setAnswer}
     : TextQuestionProps & {long?: boolean}
 ) => {
   const { t } = useIntl();
@@ -38,11 +37,10 @@ export const BaseTextQuestion = (
       doSubmit(e.target.value);
     }
     else {
-      setSubmitted(false);
       setFormatError(null);
     }
     setAnswer(e.target.value);
-  }, [setSubmitted, setAnswer, setFormatError, doSubmit, batchSubmission]);
+  }, [setAnswer, setFormatError, doSubmit, batchSubmission]);
 
   return <>
     {long ? <textarea value={answer || ""} onChange={onChange}/>

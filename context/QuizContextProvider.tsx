@@ -281,7 +281,7 @@ export const QuizContextProvider = ({
         return await postAnswer({
           accessToken: user.accessToken, group: userGroup, bookId,
           ...answer});
-      } catch (error: any) {
+      } catch {
         return {status: "error", message: t("quiz.submission-error")};
       }
       })();
@@ -318,7 +318,7 @@ export const QuizContextProvider = ({
     else {
       return false;
     }
-  }, [quizState, sendAnswer, t]);
+  }, [quizState, sendAnswer]);
 
   const recordAnswerLocally = React.useCallback(
     (answer: AnswerValueData & { questionId: string, correctAnswer?: string }) => {

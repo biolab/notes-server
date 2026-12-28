@@ -24,12 +24,14 @@ const fallbackCopy = (text: string): boolean => {
   return success;
 }
 
+const wired = new WeakSet<Element>();
+
 export const initCopyButtons = (root = document) => {
   root.querySelectorAll('.expressive-code .copy button').forEach((btn) => {
-    if ((btn as any)._wired) {
+    if (wired.has(btn)) {
       return;
     }
-    (btn as any)._wired = true
+    wired.add(btn);
 
     btn.addEventListener('click', async () => {
       const code = btn.getAttribute('data-code')?.replace(/\u007f/g, '\n');

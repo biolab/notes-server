@@ -39,7 +39,7 @@ export type Defaults = {
 
 type DefaultKey = keyof Defaults;
 
-export type CollectedDefaults = [string, Defaults][];
+export type CollectedDefaults = [string, Partial<Defaults>][];
 
 export function defaultsFor<K extends DefaultKey>(configs: CollectedDefaults, targetPath: string, itemType: K): Defaults[K] {
   return Object.assign({},
@@ -115,8 +115,8 @@ export function checkedMatter<T>(
   defaultMatter: T,
   extraMatter: Record<string, unknown> = {},
   slug: string,
-  defaultData: Record<string, any>,
-  typeCheckers: Record<string, (value: any) => string | boolean> = {},
+  defaultData: Record<string, unknown>,
+  typeCheckers: Record<string, (value: unknown) => string | boolean> = {},
 ): {
   frontmatter: T;
   content: string;

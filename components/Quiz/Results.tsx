@@ -15,7 +15,7 @@ import { corrColor, corrSym } from "@/utils/questions";
 
 import Layout from "../Layout/Layout";
 import { useIntl } from "@/i18n";
-
+import { useRouter } from "next/navigation";
 
 function GroupsCombo({groups, value, onChange}: {
   groups: GroupList;
@@ -253,6 +253,7 @@ export function BookResults({bookId, slug, frontmatter, chapters}: BookProps) {
 
 export function CollectionResults({collectionId, frontmatter, books}: CollectionProps) {
   const {t} = useIntl();
+  const router = useRouter();
   const [results, setResults] = React.useState<PointsInCollection | false | null>(null);
   const {user} = React.useContext(UserContext);
   React.useEffect(() => {
@@ -327,7 +328,7 @@ export function CollectionResults({collectionId, frontmatter, books}: Collection
               <th
                 key={slug}
                 className="rotated"
-                onClick={() => { window.location.href = `/${slug}?results`; }}
+                onClick={() => { router.push(`/${slug}?results`) }}
               >
                 <TooltipWrapper tooltip={title}>
                   <div className="rotated">

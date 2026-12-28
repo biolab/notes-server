@@ -3,13 +3,15 @@
 import React from "react";
 import dict from "./dict";
 
-export const getT = (lang: string) => (key: string) => dict[lang || "en"]?.[key] || key;
+export type Translator = <T = string>(key: string) => T;
 
-const IntlContext = React.createContext<{
-  t: (key: string) => any;
-}>({
-  t: (key: string) => dict["en"]?.[key] || key,
-});
+export const getT = (lang: string): Translator =>
+  ((key: string) => dict[lang || "en"]?.[key] || key) as Translator;
+
+
+const IntlContext =
+  React.createContext<{ t: Translator }>
+  ({ t: getT("en") });
 
 export const IntlContextProvider = ({
   children,
@@ -18,35 +20,29 @@ export const IntlContextProvider = ({
   children: React.ReactNode;
   lang?: string;
 }) => {
-  const t = React.useCallback(
-    (key: string) => dict[lang || "en"]?.[key] || key,
-    [lang]
-  );
-
-  const contextValue = React.useMemo(() => ({ t }), [t]);
+  const contextValue = React.useMemo(() => ({ t: getT(lang) }), [lang]);
 
   return <IntlContext.Provider value={contextValue}>{children}</IntlContext.Provider>;
 };
 
-export const useIntl = () => {
-  const ctx = React.useContext(IntlContext);
-  if (!ctx) {
-    return {t: getT("en") }
-  }
-  return ctx;
-}
+export const useIntl = () => React.useContext(IntlContext);
+
+const subscribeToLanguage = (onChange: () => void) => {
+  window.addEventListener("languagechange", onChange);
+  return () => window.removeEventListener("languagechange", onChange);
+};
+
+const getBrowserLanguage = () => {
+  const lang = navigator.language.split("-")[0];
+  return dict[lang] ? lang : "en";
+};
+
+const getServerLanguage = () => "en";
 
 export const useIntlFromBrowser = () => {
-  const [intl, setIntl] = React.useState<{t: (key: string) => any}>({t: getT("en")});
-
-  React.useEffect(() => {
-      if (typeof window !== "undefined") {
-        const lang = navigator.language.split("-")[0];
-        if (dict[lang]) {
-          setIntl({t: getT(lang)});
-        }
-      }
-  }, []);
-
-  return intl;
+  const lang = React.useSyncExternalStore(
+    subscribeToLanguage, getBrowserLanguage, getServerLanguage);
+  return React.useMemo(
+    () => ({ t: getT(lang) }),
+    [lang]);
 }

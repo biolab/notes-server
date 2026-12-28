@@ -228,12 +228,15 @@ export const getLastAnswers = async ({ accessToken, bookId, group }: {
       JOIN books_chapters bc ON q.chapterId = bc.chapterId
       WHERE bc.bookId = ?
         AND q.answer IS NOT NULL
-        AND (SELECT COUNT(*)
+        AND (
+          q.type LIKE 'upload%' OR
+          (SELECT COUNT(*)
              FROM answers a
              LEFT JOIN groups g ON a.groupId = g.id
              WHERE a.questionId = q.id
              AND userId = ? AND bookId = ? AND g.name IS ?
-      ) >= q.maxAttempts`,
+          ) >= q.maxAttempts
+        )`,
       [bookId, userId, bookId, group]
     ) as CorrectAnswers);
   return {answers, correctAnswers};

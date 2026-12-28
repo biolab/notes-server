@@ -31,7 +31,7 @@ const Chapters = ({chapters: allChapters, bookId, chapterNumbers, unlockChapters
     bookId: number,
     chapterNumbers: Record<number, number>,
     unlockChaptersOnAnswers: UnlockChaptersOnAnswersType,
-    env: Record<string, any>,
+    env: Record<string, unknown>,
     setIsChapterIndexVisible: React.Dispatch<React.SetStateAction<Record<number, boolean>>>,
     allAnswers?: AnswersInBook}
 ) => {
@@ -77,14 +77,14 @@ export const Book = (
 ) => {
   const [isChapterIndexVisible, setIsChapterIndexVisible] = useState({});
   const relativePath = React.useMemo(() => `/${slug}`, [slug]);
-  const { user, userGroup, setUserGroup } = useContext(UserContext);
+  const { user, setUserGroup } = useContext(UserContext);
   const [ isAdmin, setIsAdmin ] = useState<boolean>(false);
   const [answers, setAnswers] =
     useState<"pending" | null | {
       answers: AnswerState[],
       correctAnswers: CorrectAnswers}>("pending");
   const hasGroups = useMemo(() => frontmatter.groups.length > 0, [frontmatter]);
-  const [groupRequired, setGroupRequired] = useState<boolean | null>(null);
+  const [changingGroup, setChangingGroup] = useState(false);
   const hasQuestions = useMemo(
     () => chapters.some((chapter) => chapter.questions.length > 0),
     [chapters]
@@ -94,16 +94,52 @@ export const Book = (
     () => getT(frontmatter.language || "en"),
     [frontmatter.language]);
 
+  // string: the user's group for this book
+  // null: no group needed (book has no groups, or requires only a token, which the user has)
+  // undefined: not resolved (no user yet, changing group, or group/token must be entered)
+  const resolvedGroup = React.useMemo<string | null | undefined>(() => {
+      if (!user || changingGroup) {
+        return undefined;
+      }
+      if (!hasGroups) {
+        return null;
+      }
+
+      const hasToken =
+        (token: string | null) => !token || user.tokens?.includes(token);
+
+      // We only need a token
+      if (frontmatter.groups[0][0] === null) {
+        return frontmatter.groups.some(([, token]) => hasToken(token)) ? null : undefined;
+      }
+
+      // Has the user read this book before and has a proper token?
+      const storedGroup = user.groups[bookId];
+      if (storedGroup) {
+        return frontmatter.groups.some(
+          ([group, token]) => group === storedGroup && hasToken(token)
+        ) ? storedGroup : undefined
+      }
+
+      // Is there a single group that fits both the book and the user?
+      const applicable = frontmatter.groups.filter(([group, token]) =>
+        Object.values(user.groups).includes(group) && hasToken(token));
+      return applicable.length === 1 ? applicable[0][0] : undefined;
+    },
+    [user, changingGroup, frontmatter, bookId, hasGroups]);
+
+  const groupRequired = React.useMemo(
+    () => !!user && resolvedGroup === undefined,
+    [user, resolvedGroup]);
+
   const [allAnswers, setAllAnswers] = useState<AnswersInBook | false>(false);
 
   /* Restore previous answers */
   React.useEffect(() => {
-    if (!user
-      || hasGroups && !userGroup
-    ) {
+    if (!user || resolvedGroup === undefined) {
       return;
     }
-    getLastAnswers({ accessToken: user.accessToken, bookId, group: userGroup})
+    getLastAnswers({ accessToken: user.accessToken, bookId, group: resolvedGroup})
       .then((response) => {
         logger("Quiz answers fetched:", response);
         setAnswers(response);
@@ -113,15 +149,10 @@ export const Book = (
         setAnswers(null);
       });
 
-    if (user.admin) {
-      setIsAdmin(true);
-    }
-    else {
-      isAdminFor({accessToken: user.accessToken, bookId}).then(setIsAdmin);
-    }
+    isAdminFor({accessToken: user.accessToken, bookId}).then(setIsAdmin);
 
     getAnswersInBook(bookId, user.accessToken).then(setAllAnswers);
-  }, [t, user, user?.accessToken, userGroup, slug, bookId, hasGroups]);
+  }, [t, user, user?.accessToken, resolvedGroup, bookId]);
 
   const [showAnswers, setShowAnswers] = useState(false);
 
@@ -135,62 +166,10 @@ export const Book = (
     [chapters]
   );
 
-  /* Determine and set the group;
-     If there is no matching group or token, set groupRequired
-  */
+  // Publish the group for QuizContext and Layout
   React.useEffect(() => {
-    if (!user) {
-      return;
-    }
-    if (!hasGroups) {
-      setUserGroup(null);
-      setGroupRequired(false);
-      return;
-    }
-
-    if (frontmatter.groups[0][0] !== null) {
-      // We need a group and possibly a token
-
-      // Has the user read this book before and has a proper token?
-      const storedGroup = user.groups[bookId];
-      if (storedGroup) {
-        if (frontmatter.groups.some(([group, token]) =>
-          group === storedGroup
-          && (!token || user.tokens?.includes(token))
-        )) {
-          setUserGroup(storedGroup);
-          setGroupRequired(false);
-          return;
-        }
-      } else {
-
-        // Is the intersection of book's and user's groups (with proper tokens)
-        // a single group?
-        const applicable = frontmatter.groups.filter(([group, token]) =>
-          Object.values(user.groups).includes(group)
-          && (!token || user.tokens?.includes(token))
-        );
-        if (applicable.length === 1) {
-          setUserGroup(applicable[0][0]);
-          setGroupRequired(false);
-          return;
-        }
-      }
-    }
-    else {
-      // We only need a token
-      if (frontmatter.groups.some(([, token]) =>
-        !token || user.tokens?.includes(token))
-      ) {
-        setUserGroup(null);
-        setGroupRequired(false);
-        return;
-      }
-    }
-
-    setGroupRequired(true);
-  },
-  [user, frontmatter, bookId, hasGroups, setUserGroup]);
+    setUserGroup(resolvedGroup ?? null);
+  }, [resolvedGroup, setUserGroup]);
 
   const pathname = usePathname();
   React.useEffect(() => {
@@ -220,10 +199,9 @@ export const Book = (
 
   const loading = React.useMemo(() =>
       !user
-      || groupRequired === null
       || publicCollection === null // prevent showing it later -- looks weird
       || publicProvider === null,
-    [user, groupRequired, publicCollection, publicProvider]);
+    [user, publicCollection, publicProvider]);
 
   const needsLogin = React.useMemo(() =>
     user && (frontmatter.requireLogin && !user.email || groupRequired),
@@ -315,7 +293,7 @@ export const Book = (
             frontmatter.tocInHeader ? isChapterIndexVisible : []
           }
           showLinkToResults={isAdmin && hasQuestions}
-          onChangeGroup={userGroup ? () => { setUserGroup(null); setGroupRequired(true) } : undefined}
+          onChangeGroup={resolvedGroup ? () => { setChangingGroup(true) } : undefined}
           onChangeShowAnswers={(isAdmin && hasQuestions) ? setShowAnswers : undefined}>
           <div className={`prose book ${marginClass}`}>
             {frontmatter.coverImg && (

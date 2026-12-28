@@ -3,7 +3,7 @@ import { CONFIG } from "@/utils/config";
 
 declare global {
   // Avoid reinitializing during hot reload
-  // @ts-ignore
+  // eslint-disable-next-line no-var
   var __DEV_WSS__: WebSocketServer | undefined;
 }
 
@@ -25,7 +25,7 @@ export function broadcastReload() {
   for (const client of wss.clients) {
     try {
       client.send("reload");
-    } catch (_) {
+    } catch {
     }
   }
 }

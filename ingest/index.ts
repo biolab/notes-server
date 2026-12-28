@@ -122,7 +122,10 @@ export async function updateDb(
   if (links) {
     writeFileSync(
       linksFile,
-      Object.entries(links).map(([url, dirs]) => `${url} <= ${dirs.join(", ")}`).sort().join("\n")
+      Object.entries(links)
+        .map(([url, dirs]) => [url, Array.from(dirs)] as [string, string[]])
+        .sort(([, a], [, b]) => a[0].localeCompare(b[0]))
+        .map(([url, dirs]) => `${url} <= ${dirs.join(", ")}`).join("\n")
     );
   }
 

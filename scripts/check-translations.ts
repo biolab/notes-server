@@ -19,7 +19,7 @@ export const getFiles = (p: string): string[] =>
 const keys = [...new Set(DIRS.flatMap(getFiles)
     .flatMap((p) =>
       [...fs.readFileSync(p, 'utf-8')
-      .matchAll(/[\^\W]t\(([^)]+)\)/g)])
+        .matchAll(/[\^\W]t(?:<[^"'`]*>)?\s*\(([^)]+)\)/g)])
     .map((m) => m[1])
     .flatMap((args) =>
       [...args.matchAll(/(["'`])([^"'`]+)\1/g)]
@@ -27,7 +27,7 @@ const keys = [...new Set(DIRS.flatMap(getFiles)
 )];
 
 Object.entries(dict)
-  .forEach(([lang, d]: [string, Record<string, any>]) => {
+  .forEach(([lang, d]: [string, Record<string, unknown>]) => {
     const missing = keys.filter(k => !d[k]);
     const extra = Object.keys(d)
       .filter(k => !keys.includes(k) && !KNOWN_EXTRAS.includes(k));

@@ -27,7 +27,7 @@ export const Chapter = ({
     React.SetStateAction<{ [key: number]: boolean }>
   >;
   chapterNumber: number;
-  env: Record<string, any>
+  env: Record<string, unknown>
   bookId: number;
   allAnswers?: AnswersInBook;
 }) => {
@@ -50,7 +50,7 @@ export const Chapter = ({
         allAnswers={allAnswers}
       />
     );
-  }, [t, bookId, chapterId, content, allAnswers]);
+  }, [t, bookId, chapterId, content, allAnswers, env]);
 
   return (
     <div ref={ref} className="flex-container">

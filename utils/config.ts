@@ -89,8 +89,9 @@ const fileContents = () => {
   if (fs.existsSync(configFile)) {
     try {
       return load(fs.readFileSync(configFile, "utf-8"));
-    } catch (e: any) {
-      throw new Error(`Could not read config file at: ${configFile}: ${e.message}`);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      throw new Error(`Could not read config file at: ${configFile}: ${message}`);
     }
   }
   return {};

@@ -7,16 +7,17 @@ import { joinedPath } from "@/ingest/paths";
 
 
 export const getImageSize = () => (tree: Root) => {
-  visit(tree, "element", (node: any) => {
+  visit(tree, "element", (node) => {
+    const imgSrc = node.properties.src;
     if (
-      node.tagName !== "img" ||
-      !node.properties?.src ||
-      /https?:\/\//.test(node.properties.src)
+      node.tagName !== "img"
+      || typeof imgSrc !== "string"
+      || !imgSrc
+      || /https?:\/\//.test(imgSrc)
     ) {
       return;
     }
 
-    const imgSrc = node.properties.src;
     let img: Buffer | undefined;
     let size: ProbeResult | undefined | null;
 
