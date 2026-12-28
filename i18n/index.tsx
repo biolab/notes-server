@@ -36,17 +36,22 @@ export const useIntl = () => {
   return ctx;
 }
 
+const subscribeToLanguage = (onChange: () => void) => {
+  window.addEventListener("languagechange", onChange);
+  return () => window.removeEventListener("languagechange", onChange);
+};
+
+const getBrowserLanguage = () => {
+  const lang = navigator.language.split("-")[0];
+  return dict[lang] ? lang : "en";
+};
+
+const getServerLanguage = () => "en";
+
 export const useIntlFromBrowser = () => {
-  const [intl, setIntl] = React.useState<{t: (key: string) => any}>({t: getT("en")});
-
-  React.useEffect(() => {
-      if (typeof window !== "undefined") {
-        const lang = navigator.language.split("-")[0];
-        if (dict[lang]) {
-          setIntl({t: getT(lang)});
-        }
-      }
-  }, []);
-
-  return intl;
+  const lang = React.useSyncExternalStore(
+    subscribeToLanguage, getBrowserLanguage, getServerLanguage);
+  return React.useMemo(
+    () => ({ t: getT(lang) }),
+    [lang]);
 }

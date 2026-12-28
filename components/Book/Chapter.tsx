@@ -50,7 +50,7 @@ export const Chapter = ({
         allAnswers={allAnswers}
       />
     );
-  }, [t, bookId, chapterId, content, allAnswers]);
+  }, [t, bookId, chapterId, content, allAnswers, env]);
 
   return (
     <div ref={ref} className="flex-container">

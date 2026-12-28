@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useHasMounted } from "@/hooks/useHasMounted";
 
 const useRefresh = (wsPort: number) => {
   React.useEffect(() => {
@@ -29,14 +30,7 @@ const ActiveRefreshConnector = ({ wsPort }: { wsPort: number }) => {
 }
 
 export const DevRefreshHandler = ({ wsPort }: { wsPort: number }) => {
-  const [isLocal, setIsLocal] = React.useState(false);
-  React.useEffect(() => {
-    if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-      setIsLocal(true);
-    }
-  }, []);
-  if (!isLocal) {
-    return null;
-  }
-  return <ActiveRefreshConnector wsPort={wsPort}/>;
+  const isLocal = useHasMounted()
+    && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  return isLocal ? <ActiveRefreshConnector wsPort={wsPort}/> : null;
 }

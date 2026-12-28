@@ -9,7 +9,7 @@ import { deleteUser } from "@/api/user";
 import { logger } from "@/utils/logger";
 import { getRealAccessToken, stopImpersonatingUser, UserContext } from "@/context/UserContextProvider";
 import { useIntl } from "@/i18n";
-
+import { useRouter } from "next/navigation";
 
 function useOutsideClick(ref: any, onClick: any) {
   React.useEffect(() => {
@@ -37,12 +37,12 @@ const UserDropdown = (
   onChangeShowAnswers?: (show: boolean) => void;
 }) => {
   const { user, logOut } = React.useContext(UserContext);
+  const router = useRouter();
   const { t } = useIntl();
 
+  const [show, setShow] = React.useState(false);
   const wrapperRef = React.useRef(null);
   useOutsideClick(wrapperRef, () => setShow(false));
-
-  const [show, setShow] = React.useState(false);
   const [showUsersAnswers, setShowUsersAnswers] = React.useState(false);
 
   const [showModal, setShowModal] = React.useState(false);
@@ -72,23 +72,30 @@ const UserDropdown = (
   }
   const realAccessToken = getRealAccessToken();
 
-  const toResults = () =>
-    { window.location.assign("?results"); }
-  const toPage = () =>
-    { window.location.assign(window.location.origin + window.location.pathname); }
-  const toLogin = () =>
-    { const currentPath = encodeURIComponent(window.location.pathname);
-      window.location.assign(`/login?redirect=${currentPath}`);
-    }
+  const toResults = () => {
+    router.push("?results");
+    setShow(false);
+  }
+  const toPage = () => {
+    router.push(window.location.origin + window.location.pathname);
+    setShow(false);
+  }
+  const toLogin = () => {
+    const currentPath = encodeURIComponent(window.location.pathname);
+    router.push(`/login?redirect=${currentPath}`);
+    setShow(false);
+  }
   const toImpersonate = () => {
-    window.location.assign("/login/impersonate");
+    router.push("/login/impersonate");
   }
   const toStopImpersonation = () => {
     stopImpersonatingUser();
     window.location.reload();
   }
-  const toLogout = () =>
-    { logOut(); window.location.reload(); }
+  const toLogout = () => {
+    logOut();
+    window.location.reload();
+  }
   const changeShowUsersAnswers = (e: React.ChangeEvent<HTMLInputElement>) => {
     setShowUsersAnswers(e.target.checked);
     onChangeShowAnswers?.(e.target.checked);

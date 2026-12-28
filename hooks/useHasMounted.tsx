@@ -1,11 +1,6 @@
 import React from "react";
 
-export const useHasMounted = () => {
-  const [hasMounted, setHasMounted] = React.useState(false);
+const subscribe = () => () => {};
 
-  React.useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  return hasMounted;
-};
+export const useHasMounted = () =>
+  React.useSyncExternalStore(subscribe, () => true, () => false);

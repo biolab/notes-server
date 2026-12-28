@@ -44,9 +44,9 @@ export const addRelativeDir = ({relativeDir, links}: {
       : `/${relativeDir}/${url}`;
     if (links && !noCheck && (/https?:/.test(link) || link.startsWith("/"))) {
       if (!links[link]) {
-        links[link] = [];
+        links[link] = new Set<string>();
       }
-      links[link].push(relativeDir);
+      links[link].add(relativeDir);
     }
     return link;
   }

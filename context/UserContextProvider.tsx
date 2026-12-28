@@ -77,14 +77,14 @@ export const UserContextProvider = ({ children, token: accessTokenFromQuery }: {
       });
   }, [onUserLogin]);
 
-  const [init, setInit] = React.useState(false);
   const pathname = usePathname();
 
+  const initialized = React.useRef(false);
   React.useEffect(() => {
-    if (init) {
+    if (initialized.current) {
       return;
     }
-    setInit(true);
+    initialized.current = true;
 
     if (accessTokenFromQuery) {
       applyTemporaryToken(accessTokenFromQuery).then((user) => {
@@ -122,7 +122,7 @@ export const UserContextProvider = ({ children, token: accessTokenFromQuery }: {
     logger("No access token, creating anonymous user");
     createAnonymousUser();
   },
-  [onUserLogin, accessTokenFromQuery, createAnonymousUser, init, pathname]);
+  [onUserLogin, accessTokenFromQuery, createAnonymousUser, pathname]);
 
   const logOut = React.useCallback(() => {
     setUser(null);

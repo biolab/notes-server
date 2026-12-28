@@ -42,15 +42,17 @@ export const SidenoteProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  const layoutTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   const debouncedLayout = useMemo(() => {
-    let timeout: NodeJS.Timeout;
     return () => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => {
+      clearTimeout(layoutTimeout.current);
+      layoutTimeout.current = setTimeout(() => {
         layout();
       }, 100);
     };
   }, [layout]);
+  React.useEffect(() => () => clearTimeout(layoutTimeout.current), []);
 
   const register = useCallback((sidenote: HTMLDivElement) => {
     // Prevent inserting duplicates due to React strict mode

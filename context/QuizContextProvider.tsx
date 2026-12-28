@@ -318,7 +318,7 @@ export const QuizContextProvider = ({
     else {
       return false;
     }
-  }, [quizState, sendAnswer, t]);
+  }, [quizState, sendAnswer]);
 
   const recordAnswerLocally = React.useCallback(
     (answer: AnswerValueData & { questionId: string, correctAnswer?: string }) => {

@@ -23,8 +23,7 @@ export interface QuizPropsBase {
 interface IQuestion extends QuizPropsBase {
   id: string;
   type: QuestionTypes;
-  scorer: ((option: string) => (boolean | undefined)) | undefined
-  accept?: string[];
+  scorer?: ((option: string) => (boolean | undefined));
   usersAnswers?: (
     UserDesc &
     { answers: {
@@ -44,19 +43,14 @@ export default function Question(props: IQuestion) {
 function ValueQuestion({type, id, question, options = [], checker, scorer,
                         maxPoints = 0, maxAttempts = 1, children, usersAnswers}: IQuestion & { maxPoints: number, maxAttempts: number }) {
   const { t } = useIntl();
-  const [answer, setAnswer] = React.useState<null | string>(null);
-  const [submitted, setSubmitted] = React.useState(false);
+  const [draft, setDraft] = React.useState<null | string>(null);
   const { isCorrect, points, attempts, submissionErrored,
           answerQuestion, correctAnswer, answer: submittedAnswer } = useLastAnswer(id);
   const { displayedAnswer } = React.useContext(QuizContext);
   const batchSubmission = useBatchSubmission();
-  React.useEffect(() => {
-    const displayed = displayedAnswer(id);
-    if (displayed) {
-      setSubmitted(true);
-      setAnswer(displayed);
-    }
-  }, [id, displayedAnswer])
+  const displayed = displayedAnswer(id);
+  const answer = draft ?? displayed;
+  const submitted = !!displayed && answer === displayed;
 
   const submitDisabled = React.useMemo(() =>
     !!maxAttempts && attempts >= maxAttempts,
@@ -65,12 +59,10 @@ function ValueQuestion({type, id, question, options = [], checker, scorer,
   const onSubmit = React.useCallback(
     async (answer: string) => {
       const isCorrect = scorer && scorer(answer.trim().toLowerCase());
-      if (await answerQuestion({
+      await answerQuestion({
         answer,
         isCorrect,
-        points: (scorer && isCorrect) ? maxPoints : 0})) {
-        setSubmitted(true);
-      }
+        points: (scorer && isCorrect) ? maxPoints : 0});
     },
     [scorer, maxPoints, answerQuestion]
   );
@@ -153,9 +145,9 @@ function ValueQuestion({type, id, question, options = [], checker, scorer,
   });
 
   const textProps  = React.useMemo(() => ({
-    answer, setAnswer, checker, setSubmitted,
+    answer, setAnswer: setDraft, checker,
     onSubmit: !submitDisabled && onSubmit,
-  }), [submitDisabled, checker, onSubmit, setSubmitted, answer, setAnswer]);
+  }), [submitDisabled, checker, onSubmit, answer, setDraft]);
 
   return <>
     <a id={`question-${id}`} />
@@ -259,12 +251,12 @@ function UploadQuestion({type, id, question, maxAttempts = 1}: IQuestion & { max
     [setIsDragging])
 
   const accept = React.useContext(QuizContext).getCorrectAnswer(id);
-  const acceptList = accept?.toLocaleLowerCase()
-      ?.replaceAll("*", "")
-      .replaceAll(";", " ")
-      .replaceAll(",", " ")
-      .split(/\s+/)
-    || undefined;
+  const extensions = (accept ?? "").toLowerCase()
+    .split(/[\s,;]+/)
+    .map((ext) => ext.replace(/^\*?\.?/, ""))
+    .filter(Boolean)
+    .map((ext) => `.${ext}`);
+  const acceptList = extensions.length ? extensions : undefined;
 
   return <>
     <a id={`question-${id}`} />

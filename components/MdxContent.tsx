@@ -30,6 +30,26 @@ const Video = ({src, allow, width}: {
   allow?: string | undefined,
   width?: "full" | "expand" | "overlay" | undefined
 }) => {
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const close = () => {
+    videoRef.current?.pause();
+    setPlaying(false);
+  };
+
+  const [playing, setPlaying] = React.useState(false);
+
+  const backgroundRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (playing) {
+      backgroundRef.current?.focus();
+    }
+  }, [playing]);
+
+  const className =
+    width === "full" || width === "expand" && playing ? "full-width"
+      : width === "overlay" ? `video-overlay ${playing ? "visible" : ""}`
+        : undefined;
+
   if (src.startsWith("https:")) {
     return (
       <div className="youtube-video">
@@ -45,27 +65,6 @@ const Video = ({src, allow, width}: {
     );
   }
 
-  const videoRef = React.useRef<HTMLVideoElement>(null);
-
-  const close = () => {
-    videoRef.current?.pause();
-    setPlaying(false);
-  };
-
-  const [playing, setPlaying] = React.useState(false);
-
-  const backgroundRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (playing) {
-      backgroundRef.current?.focus();
-    }
-  }, [playing]);
-
-  const className =
-    width === "full" || width === "expand" && playing ? "full-width"
-      : width === "overlay" ? `video-overlay ${playing ? "visible" : ""}`
-        : undefined;
   return (
     <div
       className={className}
@@ -137,9 +136,7 @@ export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
         throw new Error("Questions can appear only in chapters");
       }
       const {
-        scorer, options, ungraded,
-        longtext, upload, uploads, points, attempts, id, question,
-        accept,
+        options, longtext, upload, uploads, id, question,
         ...restProps
       } = props;
 
@@ -156,7 +153,6 @@ export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
           question={question}
           id={id || question}
           type={type}
-          scorer={scorer}
           options={options}
           usersAnswers={usersAnswers}
         />
@@ -246,11 +242,8 @@ export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
 
     RunScript: ({code}: {code: string}) => {
       React.useEffect(() => {
-        if (window === undefined) {
-          return;
-        }
         try {
-          eval(code);
+          new Function(code)();
         } catch (err) {
           console.error("RunScript error:", err);
         }

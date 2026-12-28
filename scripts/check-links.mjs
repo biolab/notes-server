@@ -203,7 +203,7 @@ const main = async () => {
     console.log(`\n${red}${bold}Found ${brokenLinks.length} broken links.\n${reset}`);
     console.log(Object.entries(results)
       .filter(([, [, ok]]) => !ok)
-      .map(([url, [status,, source]]) =>
+      .map(([url, [status]]) =>
         `(${status}) ${bold}${url}${reset} (from ${urls[url]})`
       )
       .join('\n'));

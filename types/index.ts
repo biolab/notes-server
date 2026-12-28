@@ -108,4 +108,4 @@ export type InheritableResources = {
 }[];
 
 
-export type LinkList = {[url: string]: string[]};
+export type LinkList = {[url: string]: Set<string>};

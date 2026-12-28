@@ -23,6 +23,8 @@ function Impersonate()  {
 
   const impersonate = () => {
     impersonateUser(selectedUser!);
+    // Full page load on purpose: the user has changed
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/";
   }
 
