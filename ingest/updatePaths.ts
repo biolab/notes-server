@@ -3,7 +3,7 @@ import fs from "fs";
 
 import { elide } from "@/utils/string";
 
-import { serializedContent } from "./md-helpers";
+import { Defaults, serializedContent } from "./md-helpers";
 import { parseCollection, RawCollectionDef } from "./collection";
 import { parseBook, RawBookDef, RawChapterDef } from "./book";
 import { gatherRedirections, updateRedirections } from "./redirections";
@@ -200,12 +200,12 @@ const buildCollectionParentMap = (collections: {[slug: string]: RawCollectionDef
 const readDefaults = (resourcePaths: InheritableResources) =>
   resourcePaths
     .filter(({type}) => type === "defaults")
-    .map(({path}): [string, any] => {
+    .map(({path}): [string, Partial<Defaults>] => {
       const fpath = joinedPath([path, "defaults.yml"]);
       try {
         const defaults = fs.readFileSync(fpath, "utf-8");
         const data = load(defaults);
-        return [path, data];
+        return [path, data as Partial<Defaults>];
       }
       catch (e) {
         logError(path, `Failed to read defaults from ${fpath}: ${e instanceof Error ? e.message : e}`);

@@ -42,13 +42,13 @@ export const bookMatter = (indexMd: string, slug: string, defaults: Partial<RawB
         Array.isArray(value)
           ? (value.some((x) => typeof(x) !== "string")
             && "All groups must be strings")
-        : typeof(value) === "object"
+        : typeof(value) === "object" && value !== null
           ? (Object.values(value).some((token) => typeof(token) !== "string")
             && "All groups and tokens must be strings")
         : "'groups' must be a list of strings, or string pairs without dashes",
       tokens: isListOfStrings,
       admins: isListOfStrings,
-      unlockChaptersOnAnswers: (value) => !["none", "attempt", "correct"].includes(value)
+      unlockChaptersOnAnswers: (value) => !["none", "attempt", "correct"].includes(value as string)
         && `'unlockChaptersOnAnswers' must be one of 'none', 'attempt', or 'correct'`,
       env: (value) =>
         !(value !== null

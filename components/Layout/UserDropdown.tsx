@@ -11,7 +11,10 @@ import { getRealAccessToken, stopImpersonatingUser, UserContext } from "@/contex
 import { useIntl } from "@/i18n";
 import { useRouter } from "next/navigation";
 
-function useOutsideClick(ref: any, onClick: any) {
+function useOutsideClick(
+  ref: React.RefObject<HTMLElement | null>,
+  onClick: () => void
+) {
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (ref.current && !ref.current.contains(event.target as Node)) {
@@ -56,7 +59,7 @@ const UserDropdown = (
       window.location.reload();
     } catch (error) {
       logger("Error deleting user data:", error);
-      toast.error(t("user.remove-data-fail"));
+      toast.error(t<string>("user.remove-data-fail"));
     }
 
     setConfirmLoading(false);

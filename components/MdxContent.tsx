@@ -4,13 +4,14 @@ import { MDXProvider } from '@mdx-js/react';
 
 import { AnswersInBook } from "@/api/quiz";
 import { determineQuestionType } from "@/utils/questions";
-import { Explanation, IExplanation } from "@/components/Quiz/Explanation";
+import { Explanation } from "@/components/Quiz/Explanation";
 
 import Question, { QuizPropsBase } from "./Quiz/Question";
 import { Quiz } from "@/components/Quiz/Quiz";
 import Image from "./Image";
 import { ExpandingSideImg, Sidenote } from "@/components/Book/Sidenote";
 import { CodeTab, CodeTabs } from "@/components/Book/CodeTabs";
+import { Translator } from "@/i18n";
 
 
 export interface QuestionProps extends QuizPropsBase {
@@ -105,8 +106,8 @@ export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
   content: string;
   bookId?: number;
   chapterId?: number;
-  t: (key: string) => string;
-  env?: Record<string, any>;
+  t: Translator;
+  env?: Record<string, unknown>;
   allAnswers?: AnswersInBook;
 }) => {
   React.useEffect(() => {
@@ -159,7 +160,7 @@ export const MdxContent = ({content, chapterId, bookId, t, env, allAnswers}: {
       );
     },
 
-    Explanation: (props: IExplanation) => <Explanation {...props} />,
+    Explanation,
     Quiz,
 
     Sidenote,

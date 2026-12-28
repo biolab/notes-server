@@ -139,19 +139,20 @@ export const QuizProgressIndicator = ({chapterIndex}: {
   }
   else {
     if (correct && correct != answered) {
-      title = t("quiz-progress.correct-wrong")(correct, answered - correct);
+      title = t<(corr: number, wrong: number) => string>
+        ("quiz-progress.correct-wrong")(correct, answered - correct);
     }
     else if (correct) {
-      title = t("quiz-progress.correct-all")(correct);
+      title = t<(n: number) => string>("quiz-progress.correct-all")(correct);
     }
     else if (answered) {
-      title = t("quiz-progress.wrong-all")(answered);
+      title = t<(n: number) => string>("quiz-progress.wrong-all")(answered);
     }
     else {
       title = t("quiz-progress.no-answers");
     }
     if (answered != nQuestions) {
-      title += t("quiz-progress.remaining")(nQuestions - answered);
+      title += t<(n: number) => string>("quiz-progress.remaining")(nQuestions - answered);
     }
   }
   return (

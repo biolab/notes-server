@@ -47,7 +47,7 @@ export interface BookFrontmatterBase {
   requireLogin: boolean;
   quizThreshold?: number;
   unlockChaptersOnAnswers: UnlockChaptersOnAnswersType;
-  env: Record<string, any>;
+  env: Record<string, unknown>;
   chapters?: string[];
 }
 

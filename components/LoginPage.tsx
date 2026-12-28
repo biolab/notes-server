@@ -27,7 +27,7 @@ export function LoginPage({redirect}: {
         : user.email ? (
           <div className="prose mx-auto">
             <div className="p-6 rounded mt-10">
-              { t("login.already-logged-in")(logOut) }
+              { t<(logOut: () => void) => React.ReactNode>("login.already-logged-in")(logOut) }
             </div>
           </div>
         ) : (

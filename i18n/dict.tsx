@@ -17,7 +17,7 @@ const plsi = (n: number, forms: string) => {
   return f[i - 1];
 }
 
-const dict: {[lang: string]: {[key: string]: any}} = {
+const dict: {[lang: string]: {[key: string]: unknown}} = {
   "en": {
     "loading": "Loading ...",
     "books": "Books",

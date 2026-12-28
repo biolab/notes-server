@@ -31,7 +31,7 @@ const Chapters = ({chapters: allChapters, bookId, chapterNumbers, unlockChapters
     bookId: number,
     chapterNumbers: Record<number, number>,
     unlockChaptersOnAnswers: UnlockChaptersOnAnswersType,
-    env: Record<string, any>,
+    env: Record<string, unknown>,
     setIsChapterIndexVisible: React.Dispatch<React.SetStateAction<Record<number, boolean>>>,
     allAnswers?: AnswersInBook}
 ) => {

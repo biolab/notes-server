@@ -1,4 +1,4 @@
-import React, { JSXElementConstructor } from "react";
+import React from "react";
 import { RiAlertLine, RiCheckboxCircleFill, RiCloseCircleLine, RiRecordCircleLine, RiFundsLine,
 } from "react-icons/ri";
 
@@ -11,7 +11,7 @@ import { FileDropFunction, FileQuestion } from "./UploadQuestion";
 import { FileDockQuestion } from "@/components/Quiz/FileDockQuestion";
 import { LongTextQuestion, TextQuestion } from "./TextQuestions";
 import { SingleChoiceQuestion } from "./SingleChoiceQuestion";
-
+import { Explanation, IExplanation } from "./Explanation";
 
 export interface QuizPropsBase {
   question: string;
@@ -130,19 +130,14 @@ function ValueQuestion({type, id, question, options = [], checker, scorer,
     : null,
   [pendingSubmission, submissionErrored, isCorrect, submitted, type]);
 
-  const childrenWithProps: any = React.Children.map(children, (child) => {
-    if (
-      React.isValidElement(child) &&
-      (child.type as JSXElementConstructor<any>).name === "Explanation"
-    ) {
-      return React.cloneElement(child as React.ReactElement<any>, {
+  const childrenWithProps = React.Children.map(children, (child) =>
+    React.isValidElement<IExplanation>(child) && child.type === Explanation
+    ? React.cloneElement(child, {
         nattempts: attempts,
         attemptsExhausted: !!(maxAttempts && maxAttempts === attempts),
-        isCorrect: !submissionErrored && isCorrect,
-      });
-    }
-    return child;
-  });
+        isCorrect: !submissionErrored && !!isCorrect,
+      })
+    : child);
 
   const textProps  = React.useMemo(() => ({
     answer, setAnswer: setDraft, checker,

@@ -78,11 +78,11 @@ export const FileDockQuestion = ({id, multiple, accept, ref}: {
               onChange={onFileChange}
               style={{display: 'none'}}
             />
-            {t("quiz.select-files")(files.length, multiple)}
+            {t<(n: number, multiple?: boolean) => string>("quiz.select-files")(files.length, multiple)}
           </label>
 
           <small className="form-text text-muted" style={{lineHeight: "1.4"}}>
-            {t(`quiz.upload-desc`)(multiple)}
+            {t<(multiple?: boolean) => string>(`quiz.upload-desc`)(multiple)}
             {accept && <>
               <br/>
               {t("quiz.upload-allowed-extensions")} {accept.join(", ")}

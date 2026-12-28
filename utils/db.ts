@@ -12,6 +12,8 @@ if (!(process.env.NEXT_PHASE === 'phase-production-build' || process.env.CI)) {
     driver: sqlite3.Database,
   });
 
+  // Temporary: this patch goes away with the migration to node:sqlite
+  /* eslint-disable @typescript-eslint/no-explicit-any */
   if (process.env.NODE_ENV === "development" && !(db as any)._isPatched) {
     const methods = ["get", "all", "run"] as const;
 

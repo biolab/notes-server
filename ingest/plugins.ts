@@ -1,12 +1,12 @@
 import {visit} from "unist-util-visit";
 import type { Root } from "hast";
 import { Expression, parseExpressionAt } from "acorn";
+import type { Root as MdRoot } from "mdast";
+import type { Expression as EstreeExpression } from "estree";
+import type { VFile } from "vfile";
+import dict from "@/i18n/dict";
 
-import dictJson from "@/i18n/dict";
 import { LinkList } from "@/types";
-
-
-const dict: Record<string, any> = dictJson;
 
 const replacements = {
     " -- ": " — ",
@@ -15,12 +15,15 @@ const replacements = {
 
 export const constructReplacer = ({language, extra_replacements}: {language: string, extra_replacements?: [string, string][]}) =>
   (s: string) => Object.entries({...replacements,
-    ...(dict[language]?.["text-replacements"] || {}),
+    ...(dict[language]?.["text-replacements"] as Record<string, string> | undefined),
     ...(extra_replacements || {})})
     .map(([k, v]) => [k.startsWith("/") && k.endsWith("/") ? new RegExp(k.slice(1, -1), "g") : k, v] as [RegExp | string, string])
     .reduce((value, repl) => value.replaceAll(...repl), s);
 
-export const replacer = ({language, extra_replacements}: {language: string, extra_replacements?: [string, string][]}) => () => (tree: any) => {
+export const replacer = ({language, extra_replacements}: {
+  language: string,
+  extra_replacements?: [string, string][]
+}) => () => (tree: MdRoot) => {
   const rep = constructReplacer({language, extra_replacements});
   visit(tree, 'text', textNode => {
     textNode.value = rep(textNode.value);
@@ -53,8 +56,8 @@ export const addRelativeDir = ({relativeDir, links}: {
 
   visit(
     tree,
-    (node: any) => ["element", "mdxJsxFlowElement", "mdxJsxTextElement"].includes(node.type),
-    (node: any) => {
+    (node) => ["element", "mdxJsxFlowElement", "mdxJsxTextElement"].includes(node.type),
+    (node) => {
       if (!relativeDir) {
         return;
       }
@@ -68,9 +71,11 @@ export const addRelativeDir = ({relativeDir, links}: {
         }
       }
       if (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") {
-        node.attributes?.forEach((attr: any) => {
-          if ((attr.name === "src" || attr.name === "href")
-              && typeof attr.value === "string") {
+        node.attributes?.forEach((attr) => {
+          if (attr.type === "mdxJsxAttribute"
+            && (attr.name === "src" || attr.name === "href")
+            &&  typeof attr.value === "string"
+          ) {
             attr.value = updatedLink(attr.value);
           }
         });
@@ -83,8 +88,11 @@ export const forbiddenComponents = ({forbidden}: {
   forbidden: string[];
 }) => {
   return () => (tree: Root) => {
-    visit(tree, ["mdxJsxFlowElement", "mdxJsxTextElement"], (node: any) => {
-      if (forbidden.includes(node.name)) {
+    visit(tree, ["mdxJsxFlowElement", "mdxJsxTextElement"], (node) => {
+      if ("name" in node
+          && typeof node.name === "string"
+          && forbidden.includes(node.name)
+      ) {
         throw new Error(`<${node.name}> component is invalid here (or everywhere).`);
       }
     });
@@ -92,16 +100,17 @@ export const forbiddenComponents = ({forbidden}: {
 };
 
 export const rewriteQuestions = () => (tree: Root) => {
-  visit(tree, "mdxJsxFlowElement", (node: any) => {
-    if (node.name == "Explanation") {
+  visit(tree, "mdxJsxFlowElement", (node) => {
+    if ("name" in node && typeof node.name === "string" && node.name == "Explanation") {
       node.attributes = node.attributes
-        .map((attr: { name: string, value: any }) => {
-          if (attr.name === "after") {
+        .map((attr) => {
+          if (attr.type === "mdxJsxAttribute" && attr.name === "after") {
             if (attr.value === "correctOrMaxTrials") {
               return {...attr, value: "done"};
             }
             // While we're here, we might as well validate the value
-            if (!["attempt", "correct", "done"].includes(attr.value)
+            if (typeof attr.value !== "string"
+                || !["attempt", "correct", "done"].includes(attr.value)
             ) {
               throw new Error(
                 "invalid value for `after`; allowed values are null, 'attempt', 'correct' and 'done'"
@@ -113,15 +122,18 @@ export const rewriteQuestions = () => (tree: Root) => {
     }
     else if (node.name == "Question") {
       node.attributes = node.attributes
-        .filter((attr: { name: string }) => attr.name !== "answer")
-        .map((attr: { name: string }) =>
-          attr.name === "trials" ? {...attr, name: "attempts"} : attr
+        .filter((attr) => attr.type !== "mdxJsxAttribute" || attr.name !== "answer")
+        .map((attr) =>
+          attr.type === "mdxJsxAttribute" && attr.name === "trials"
+            ? {...attr, name: "attempts"} : attr
         );
 
-      node.attributes.forEach((attr: { name: string, value: any }) => {
-        if (attr.name !== "options"
-          || attr.value?.type !== "mdxJsxAttributeValueExpression"
-          ) {
+      node.attributes.forEach((attr) => {
+        if (attr.type !== "mdxJsxAttribute"
+          || attr.name !== "options"
+          || !attr.value
+          || typeof attr.value === "string"
+        ) {
           return;
         }
         let ast: Expression;
@@ -134,7 +146,7 @@ export const rewriteQuestions = () => (tree: Root) => {
           throw new Error(`Invalid options array: ${attr.value.value}`);
         }
 
-        const cleaned = ast.elements.map((el: any) => {
+        const cleaned = ast.elements.map((el) => {
           if (!el) return null;
           if (el.type === "Literal" && typeof el.value === "string") {
             return el.value.startsWith("*") ? el.value.slice(1).trim() : el.value;
@@ -144,14 +156,14 @@ export const rewriteQuestions = () => (tree: Root) => {
 
         attr.value.value = JSON.stringify(cleaned);
         const expr = parseExpressionAt(attr.value.value, 0, { ecmaVersion: "latest" });
-        attr.value.data = attr.value.data = {
+        attr.value.data = {
           estree: {
             type: "Program",
             sourceType: "module",
             body: [
               {
                 type: "ExpressionStatement",
-                expression: expr
+                expression: expr as EstreeExpression
               }
             ]
           }
@@ -165,7 +177,7 @@ export const rewriteQuestions = () => (tree: Root) => {
     to stop adding frames to terminal windows, so let's just remove them. */
 export const removeTerminalFrames = () => {
   return (tree: Root) => {
-    visit(tree, 'element', (node: any) => {
+    visit(tree, 'element', (node) => {
       if (!node.properties?.className) {
         return;
       }
@@ -185,7 +197,7 @@ export const removeTerminalFrames = () => {
 }
 
 export const backtickRunScript = () =>
-  (tree: Root, file: any) => {
+  (tree: Root, file: VFile) => {
     visit(tree, "mdxJsxFlowElement", (node) => {
       if (node.name !== "RunScript" && node.name !== "script") {
         return;
