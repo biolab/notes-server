@@ -703,12 +703,8 @@ export const updatePaths = async (
   insertLoginMails(mailPaths, pathPrefix, db, buildId);
 
   cleanup(db, pathPrefix, buildId);
+  updateRedirections(db, buildId, pathPrefix, redirections);
   db.exec("COMMIT");
-
-  // This will tell the server to update redirections, which requires it
-  // to access the database, hence it must come after the transaction to
-  // make sure the changes are committed and to avoid locking issues.
-  await updateRedirections(db, buildId, pathPrefix, redirections);
 
   return buildId;
 };

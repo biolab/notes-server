@@ -41,18 +41,7 @@ export const gatherRedirections = (prefix: string): [string, string][] => {
       ]);
 }
 
-let warnedAboutRedirections = false;
-const warnRedirections = () => {
-  if (!warnedAboutRedirections) {
-    console.log(
-      "Server did not accept updated redirections (on port 3020); " +
-      "if it is not running, this is normal and harmless."
-    );
-    warnedAboutRedirections = true;
-  }
-}
-
-export const updateRedirections = async (
+export const updateRedirections = (
   db: Database,
   buildId: number | null,
   pathPrefix: string,
@@ -72,14 +61,4 @@ export const updateRedirections = async (
       VALUES (?, ?, ?)
     `, path, target, buildId);
   });
-
-  try {
-    const res = await fetch("http://localhost:3020/api/updateRedirections");
-    if (!res.ok) {
-      warnRedirections();
-    }
-  }
-  catch {
-    warnRedirections();
-  }
 }
