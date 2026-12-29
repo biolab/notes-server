@@ -1,4 +1,4 @@
-import { Database } from "sqlite";
+import { Database } from "@/utils/sqlite";
 import fs from "fs";
 
 import { elide } from "@/utils/string";
@@ -643,11 +643,11 @@ const cleanup = async (
   );
 }
 
-const getNewBuildId = async (db: Database, pathPrefix: string): Promise<number> =>
-  (await db.get(
+const getNewBuildId = (db: Database, pathPrefix: string): number =>
+  db.get(
     `INSERT INTO builds (path) VALUES (?) RETURNING id`,
     [pathPrefix || ""]
-  )).id;
+  ).id;
 
 export const updatePaths = async (
   bookSlugs: string[][],
@@ -694,7 +694,7 @@ export const updatePaths = async (
   await db.exec("BEGIN TRANSACTION");
   let buildId: number;
   if (buildId_ === "new") {
-    buildId = await getNewBuildId(db, pathPrefix);
+    buildId = getNewBuildId(db, pathPrefix);
   }
   else {
     await db.run(
@@ -723,15 +723,16 @@ export const updatePaths = async (
 };
 
 export const updateRoot = async (db: Database) => {
-  const buildId = await getNewBuildId(db, "");
-
   const rootCollection = await parseCollection([], []);
-  if (rootCollection.frontmatter.public) {
-    await insertCollections([rootCollection], db, buildId);
+  const { mdxContent, slug, frontmatter } = rootCollection;
+  if (frontmatter.public) {
+    await serializedContent(mdxContent, frontmatter.language, slug);
   }
 
-  const resources = inheritableResourcesFromPath("");
-  await insertResourcePaths(resources, db, buildId);
-
-  await cleanup(db, "", buildId);
+  const buildId = getNewBuildId(db, "");
+  if (frontmatter.public) {
+    insertCollections([rootCollection], db, buildId);
+  }
+  insertResourcePaths(inheritableResourcesFromPath(""), db, buildId);
+  cleanup(db, "", buildId);
 }

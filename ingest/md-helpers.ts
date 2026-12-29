@@ -217,6 +217,14 @@ export const serializedContent = async (
   return content;
 }
 
+export const storedContent = (source: string, language: string, relativePath: string) => {
+  const content = serialized.get(JSON.stringify([relativePath, language, source]));
+  if (content === undefined) {
+    throw new Error(`Content for ${relativePath} has not been compiled`);
+  }
+  return content;
+}
+
 export const getPaths = (path: string[]): [string[], boolean][] => {
   const indexFile = getMdFile(path);
   const collectionFile = getMdFile(path, "collection");

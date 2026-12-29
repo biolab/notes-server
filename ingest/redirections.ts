@@ -1,4 +1,4 @@
-import { Database } from "sqlite";
+import { Database } from "@/utils/sqlite";
 import { load } from "js-yaml"
 import { readFileSync } from "fs";
 import { join } from "path";

@@ -508,7 +508,7 @@ export const getUserCollectionStats =
     return null;
   }
   return Object.fromEntries(
-    (await db.all(
+    (await db.all<CollectionStats & {bookId: number}>(
       `SELECT
          books.id as bookId,
          SUM(CASE WHEN ans.id IS NOT NULL THEN 1 ELSE 0 END) AS answered,
@@ -531,7 +531,7 @@ export const getUserCollectionStats =
        ) ans ON books.id = ans.bookId AND ans.questionId = q.id
        WHERE COALESCE(rn,1) = 1 AND cb.collectionId = ?
        GROUP BY books.id;
-    `, [userId, collectionId] as (CollectionStats & {bookId: number})[]))
+    `, [userId, collectionId]))
     .map(({bookId, ...rest}) => [bookId, rest] as [number, Omit<CollectionStats, "bookId">])
   );
 }

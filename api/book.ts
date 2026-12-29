@@ -42,15 +42,18 @@ const prevAndNext = async (bookId: number): Promise<PrevAndNext> => {
         [collectionId])).single) {
       return {};
   }
-  return Object.fromEntries(await Promise.all(
+  return Object.fromEntries(
     [['previous', -1], ['next', 1]].map(([key, offset]) =>
-      db.get(`
-        SELECT '/' || b.path as href, b.title
-        FROM collections_books cb
-        JOIN books b on b.id = cb.bookId
-        WHERE cb.collectionId = ? AND cb.position = ?`,
-      [collectionId, position + offset]).then(result => [key, result]))
-  ));
+      [key,
+       db.get(`
+         SELECT '/' || b.path as href, b.title
+         FROM collections_books cb
+         JOIN books b on b.id = cb.bookId
+         WHERE cb.collectionId = ? AND cb.position = ?`,
+         [collectionId, position + offset]
+       )]
+    )
+  );
 }
 
 export const getBook = async (id: number): Promise<BookProps> => {
