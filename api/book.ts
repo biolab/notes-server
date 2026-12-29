@@ -61,8 +61,8 @@ export const getBook = async (id: number): Promise<BookProps> => {
     ...await db.get(`SELECT * FROM books WHERE id = ?`, [id]),
     ...await prevAndNext(id)
   };
-  const chapters = [];
-  const book_chapters = await db.all(
+  const chapters: ChapterDef[] = [];
+  const book_chapters = db.all<{id: number, path: string, title: string, omitAsChapter: number, content: string}>(
     `SELECT books_chapters.*, chapters.*
      FROM books_chapters
               LEFT JOIN chapters ON books_chapters.chapterId = chapters.id
@@ -71,8 +71,8 @@ export const getBook = async (id: number): Promise<BookProps> => {
     [book.id]
   );
 
-  for (const chapter of book_chapters) {
-    const questions = await db.all(
+  book_chapters.forEach((chapter) => {
+    const questions = db.all(
       `SELECT *
        FROM questions
        WHERE chapterId = ?
@@ -87,19 +87,18 @@ export const getBook = async (id: number): Promise<BookProps> => {
       questions,
       content: chapter.content
     });
-  }
+  });
 
-  const groups = (
-    (await db.all(
+  const groups =
+    db.all<{ name: string, token: string }>(
        `SELECT groups.name, tokens.token
         FROM books_groups bg
         LEFT JOIN groups on groups.id = bg.groupId
         LEFT JOIN tokens on tokens.id = bg.tokenId
         WHERE bg.bookId = ?
         ORDER BY position`,
-       [book.id])
-    ) as { name: string, token: string }[]
-  ).map(({ name, token }) => [name, token] as [string, string]);
+       [book.id]
+    ).map(({ name, token }) => [name, token] as [string, string]);
 
   return {
     slug: book.path,

@@ -4,7 +4,7 @@ import path from "path";
 import { CONFIG } from "@/utils/config";
 import { Database } from "@/utils/sqlite";
 
-export const rebuildDatabase = async () => {
+export const rebuildDatabase = () => {
   if (!fs.existsSync(CONFIG.dbPath)) {
     fs.mkdirSync(CONFIG.dbPath);
   }
@@ -17,10 +17,10 @@ export const rebuildDatabase = async () => {
   // If anything fails, the connection is closed without a commit,
   // which leaves the old database unchanged
   try {
-    await db.exec("BEGIN TRANSACTION");
-    await db.exec("PRAGMA user_version = 0");
+    db.exec("BEGIN TRANSACTION");
+    db.exec("PRAGMA user_version = 0");
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS builds;
         CREATE TABLE builds
         (
@@ -31,7 +31,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS collections;
         CREATE TABLE collections
         (
@@ -48,7 +48,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS books;
         CREATE TABLE books
         (
@@ -67,7 +67,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS groups;
         CREATE TABLE groups
         (
@@ -76,7 +76,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS tokens;
         CREATE TABLE tokens
         (
@@ -85,7 +85,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS books_groups;
         CREATE TABLE books_groups
         (
@@ -98,7 +98,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS chapters;
         CREATE TABLE chapters
         (
@@ -111,7 +111,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS collections_collections;
         CREATE TABLE collections_collections
         (
@@ -125,7 +125,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS collections_books;
         CREATE TABLE collections_books
         (
@@ -139,7 +139,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS books_chapters;
         CREATE TABLE books_chapters
         (
@@ -152,7 +152,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS questions;
         CREATE TABLE questions
         (
@@ -172,7 +172,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS users;
         CREATE TABLE users
         (
@@ -187,7 +187,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS temporary_tokens;
         CREATE TABLE temporary_tokens
         (
@@ -200,7 +200,7 @@ export const rebuildDatabase = async () => {
         ); 
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS users_books;
         CREATE TABLE users_books
         (
@@ -212,7 +212,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS users_tokens;
         CREATE TABLE users_tokens
         (
@@ -223,7 +223,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS answers;
         CREATE TABLE answers
         (
@@ -239,7 +239,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS uploads;
         CREATE TABLE uploads
         (
@@ -250,11 +250,11 @@ export const rebuildDatabase = async () => {
             UNIQUE (answerId, filename)
         );
     `);
-    await db.exec(`
+    db.exec(`
         CREATE INDEX IF NOT EXISTS idx_uploads_answerId ON uploads(answerId);
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS inheritables;
         CREATE TABLE inheritables
         (
@@ -266,7 +266,7 @@ export const rebuildDatabase = async () => {
         )
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS loginmails;
         CREATE TABLE loginmails
         (
@@ -279,7 +279,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS book_admins;
         CREATE TABLE book_admins
         (
@@ -289,7 +289,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS collection_admins;
         CREATE TABLE collection_admins
         (
@@ -299,7 +299,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec(`
+    db.exec(`
         DROP TABLE IF EXISTS redirections;
         CREATE TABLE redirections
         (
@@ -310,7 +310,7 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await db.exec("COMMIT");
+    db.exec("COMMIT");
   }
   finally {
     db.close();

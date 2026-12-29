@@ -11,6 +11,17 @@ const eslintConfig = [
     },
   },
   {
+    files: ["ingest/**/*.ts", "scripts/**/*.ts"],
+    languageOptions: {
+      parserOptions: { projectService: true },
+    },
+    rules: {
+      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/require-await": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+    },
+  },
+  {
     ignores: [".next/**", "playwright-report/**", "test-results/**", "next-env.d.ts"],
   },
 ];

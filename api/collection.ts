@@ -17,10 +17,10 @@ export type CollectionProps = {
 }
 
 export const getCollection = async (id: number): Promise<CollectionProps> => {
-  const collection = await db.get(`SELECT * FROM collections WHERE id = ?`, [id]);
+  const collection = db.get(`SELECT * FROM collections WHERE id = ?`, [id]);
   const ifHidePrivate = (s: string) => showUnpublished ? "" : s;
 
-  const books = await db.all(
+  const books = db.all(
     `SELECT books.id, books.path as slug, books.title, books.subtitle
      FROM collections_books coll_books
      LEFT JOIN books ON books.id = bookId
@@ -29,7 +29,7 @@ export const getCollection = async (id: number): Promise<CollectionProps> => {
      ORDER BY position`,
     [id])
 
-  const collections = await db.all(
+  const collections = db.all(
     `SELECT coll.id, coll.path as slug, coll.title, coll.subtitle
      FROM collections_collections coll_coll
      LEFT JOIN collections coll ON coll.id = subCollectionId

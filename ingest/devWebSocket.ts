@@ -22,10 +22,10 @@ export function broadcastReload() {
   if (!wss) {
     return;
   }
-  for (const client of wss.clients) {
+  wss.clients.forEach((client) => {
     try {
       client.send("reload");
     } catch {
     }
-  }
+  });
 }

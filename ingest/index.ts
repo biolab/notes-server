@@ -52,7 +52,7 @@ export async function updateDb(
 ) {
   const db = new Database(path.resolve(CONFIG.dbPath, "notes.sqlite"));
   const { migrate } = await import("../utils/migrateDb.mjs");
-  await migrate(db);
+  migrate(db);
   let anyErrors = false;
 
   const links: LinkList | null = linksFile ? {} : null;
@@ -90,7 +90,7 @@ export async function updateDb(
         res = await updatePaths(bookPaths, collectionPaths, resourcePaths, mailPaths, db, buildId, prevBuild, prefix, links);
       } catch (e) {
         console.error(`Error updating ${prefix}:`, e);
-        await db.exec("ROLLBACK").catch(() => {});
+        try { db.exec("ROLLBACK"); } catch { /* no active transaction */ }
         return false;
       }
       if (res !== false) {

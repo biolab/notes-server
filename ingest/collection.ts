@@ -26,7 +26,7 @@ const collectionMatter = (indexMd: string, slug: string, defaults: Partial<Colle
 
 const DefaultCollectionContent = `# Notes`;
 
-export const parseCollection = async (pathParts: string[], defaults: CollectedDefaults): Promise<RawCollectionDef> => {
+export const parseCollection = (pathParts: string[], defaults: CollectedDefaults): RawCollectionDef => {
   const fullPath = pathParts.join("/");
   const mdFile = getMdFile(pathParts, "collection");
   if (!mdFile && pathParts.length !== 0) {

@@ -59,11 +59,11 @@ export const updateRedirections = async (
   redirections: [string, string][] = []
 ) => {
   if (pathPrefix) {
-    await db.run("DELETE FROM redirections WHERE path = ? OR PATH LIKE ?",
+    db.run("DELETE FROM redirections WHERE path = ? OR PATH LIKE ?",
       [pathPrefix, pathPrefix + "/%"]);
   }
   else {
-    await db.run("DELETE FROM redirections");
+    db.run("DELETE FROM redirections");
   }
 
   redirections.forEach(([path, target]) => {

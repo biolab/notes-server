@@ -7,7 +7,7 @@ let db: Database;
 
 if (!(process.env.NEXT_PHASE === 'phase-production-build' || process.env.CI)) {
   db = new Database(path.resolve(CONFIG.dbPath, "notes.sqlite"));
-  await migrate(db);
+  migrate(db);
 } else {
   db = {} as unknown as Database;
 }
