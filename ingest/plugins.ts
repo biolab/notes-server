@@ -187,10 +187,9 @@ export const removeTerminalFrames = () => {
           (c) => c !== 'is-terminal'
         );
       } else if (typeof className === 'string') {
-        node.properties.className = className
-          .split(' ')
-          .filter((c) => c !== 'is-terminal')
-          .join(' ')
+        node.properties.className = node.properties.className.filter(
+          (c) => c !== 'is-terminal'
+        );
       }
     })
   }
