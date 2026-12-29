@@ -16,6 +16,12 @@
     "check-translations": "ts-node -r tsconfig-paths/register --project tsconfig.scripts.json scripts/check-translations.ts",
     "move": "ts-node -r tsconfig-paths/register --project tsconfig.scripts.json scripts/move.ts"
   },
+  "resolutions": {
+    "exceljs/unzipper": "^0.12.5",
+    "exceljs/uuid": "^11.1.1",
+    "@tailwindcss/typography/postcss-selector-parser": "^7.2.1",
+    "katex": "^0.19.4"
+  },
   "dependencies": {
     "@babel/parser": "^7.29.9",
     "@babel/traverse": "^7.29.8",
@@ -32,7 +38,6 @@
     "gray-matter": "^4.0.3",
     "js-yaml": "^4.3.2",
     "jszip": "^3.10.1",
-    "markdown-it": "^14.3.3",
     "mime": "^4.0.7",
     "mime-types": "^3.0.1",
     "next": "^16.4.5",
@@ -49,15 +54,12 @@
     "sass": "^1.89.1",
     "slugify": "^1.6.6",
     "tree-kill": "^1.2.2",
-    "unified": "^11.0.5",
     "unist-util-visit": "^5.0.0",
     "uuid": "^14.0.0",
-    "uuid-by-string": "^4.0.0",
     "ws": "^8.23.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.62.1",
     "@tailwindcss/postcss": "^4.1.8",
     "@tailwindcss/typography": "^0.5.16",
@@ -72,7 +74,7 @@
     "@types/ws": "^8.18.1",
     "autoprefixer": "^10.4.21",
     "eslint": "^9",
-    "eslint-config-next": "16.3.3",
+    "eslint-config-next": "^16.5.3",
     "postcss": "^8.5.23",
     "tailwindcss": "^4.1.8",
     "ts-node": "^10.9.2",
