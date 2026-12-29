@@ -3,7 +3,7 @@ import fs from "fs";
 
 import { elide } from "@/utils/string";
 
-import { Defaults, serializedContent } from "./md-helpers";
+import { clearSerialized, Defaults, serializedContent } from "./md-helpers";
 import { parseCollection, RawCollectionDef } from "./collection";
 import { parseBook, RawBookDef, RawChapterDef } from "./book";
 import { gatherRedirections, updateRedirections } from "./redirections";
@@ -661,6 +661,7 @@ export const updatePaths = async (
   links: LinkList | null
 ): Promise<boolean | number> => {
   resetError();
+  clearSerialized();
 
   const collectedDefaults = readDefaults(resourcePaths);
   const books = (await Promise.all(

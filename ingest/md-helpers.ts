@@ -176,11 +176,20 @@ const rehypeExpressiveCodeOptions = {
   plugins: [pluginCollapsibleSections()],
 }
 
+const serialized = new Map<string, string>();
+
+export const clearSerialized = () => serialized.clear();
+
 export const serializedContent = async (
   source: string, language: string, relativePath: string,
   links: LinkList | null = null,
   forbidden: string[] = []
 ) => {
+  const key = JSON.stringify([relativePath, language, source]);
+  const known = serialized.get(key);
+  if (known !== undefined) {
+    return known;
+  }
   const relativeDir = /.*\.mdx?$/.test(relativePath) ? path.dirname(relativePath) : relativePath;
   const compiled = await compile(source, {
     outputFormat: 'function-body',
@@ -203,7 +212,9 @@ export const serializedContent = async (
       removeTerminalFrames
     ],
   });
-  return compiled.value as string;
+  const content = compiled.value as string;
+  serialized.set(key, content);
+  return content;
 }
 
 export const getPaths = (path: string[]): [string[], boolean][] => {
