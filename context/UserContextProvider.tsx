@@ -65,7 +65,7 @@ export const UserContextProvider = ({ children, token: accessTokenFromQuery }: {
     },
     []);
 
-  const createAnonymousUser = React.useCallback(async () => {
+  const createAnonymousUser = React.useCallback(() => {
     createUser()
       .then((user) => {
         logger("Created anonymous user:", user);

@@ -58,12 +58,12 @@ const checkAllowedAttempts = async ({ userId, groupId, bookId, qId, maxAttempts}
   qId: number;
   maxAttempts: number | null;
 }) => {
-  const nPastAnswers = await db.all(`
+  const nPastAnswers = db.all(`
       SELECT id
       FROM answers
       WHERE userId = ? AND bookId = ? AND groupId IS ? AND questionId = ?
       ORDER BY createdAt DESC
-  `, [userId, bookId, groupId, qId]) as {id: number}[];
+  `, [userId, bookId, groupId, qId]);
   if (maxAttempts && nPastAnswers.length >= maxAttempts) {
     throw Error("Maximum number of attempts reached");
   }
@@ -77,7 +77,7 @@ export const getPostAnswerData = async (
     bookId: number;
     questionId: string;
 }) => {
-  const userId = await getUserId(accessToken);
+  const userId = getUserId(accessToken);
   const groupId = typeof group === "number" ? group : await getGroupId(group, bookId);
   const question = await getQuestion(questionId, bookId);
   const {nPastAttempts, lastAttemptId} = await checkAllowedAttempts(
@@ -115,7 +115,7 @@ export const postAnswer = async (
     ? points || 0
     : actCorrect && question.maxPoints || 0;
 
-  await db.run(
+  db.run(
     `INSERT INTO answers (userId, bookId, groupId, questionId, answer, isCorrect, points)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [userId, bookId, groupId, question.id, answer, actCorrect, actPoints]
@@ -151,7 +151,7 @@ export const postFileAnswer = async (
     return { status: "error", message: "Question is not of upload type" };
   }
   if (lastAttemptId) {
-    await db.run("UPDATE answers SET createdAt = CURRENT_TIMESTAMP  WHERE id = ?", [lastAttemptId]);
+    db.run("UPDATE answers SET createdAt = CURRENT_TIMESTAMP  WHERE id = ?", [lastAttemptId]);
     return { status: "ok", answerId: lastAttemptId };
   }
   else if (dontCreate) {
@@ -177,30 +177,28 @@ export const getLastAnswers = async ({ accessToken, bookId, group }: {
 }) => {
   const userId = await getUserId(accessToken);
   const answers = [
-    ...(
-      await db.all(`
-        SELECT answer, questionId, isCorrect, points, nAttempts FROM (
-          SELECT a.answer, q.questionId, a.isCorrect, a.points,
-                 ROW_NUMBER() OVER (PARTITION BY a.questionId ORDER BY a.createdAt DESC) AS rn,
-                 COUNT(*) OVER (PARTITION BY a.questionId) AS nAttempts
-          FROM answers a
-          JOIN questions q ON a.questionId = q.id
-          LEFT JOIN groups g ON a.groupId = g.id
-          WHERE a.userId = ? AND a.bookId = ? AND g.name IS ? AND q.type NOT LIKE 'upload%'
-        ) t
-        WHERE rn = 1;`,
-        [userId, bookId, group ?? null]
-      )).map(({answer, questionId, isCorrect, points, nAttempts}) => ({
-        type: "value",
-        answer,
-        questionId,
-        points,
-        nAttempts,
-        // DB stores 0 and 1 even if the column is declared as BOOLEAN
-        isCorrect: isCorrect === null ? undefined : !!isCorrect,
-      }) as AnswerValue & {questionId: string, nAttempts: number}),
-    ...(
-      await db.all(`
+    ...db.all(`
+      SELECT answer, questionId, isCorrect, points, nAttempts FROM (
+        SELECT a.answer, q.questionId, a.isCorrect, a.points,
+               ROW_NUMBER() OVER (PARTITION BY a.questionId ORDER BY a.createdAt DESC) AS rn,
+               COUNT(*) OVER (PARTITION BY a.questionId) AS nAttempts
+        FROM answers a
+        JOIN questions q ON a.questionId = q.id
+        LEFT JOIN groups g ON a.groupId = g.id
+        WHERE a.userId = ? AND a.bookId = ? AND g.name IS ? AND q.type NOT LIKE 'upload%'
+      ) t
+      WHERE rn = 1;`,
+      [userId, bookId, group ?? null]
+    ).map(({answer, questionId, isCorrect, points, nAttempts}) => ({
+      type: "value",
+      answer,
+      questionId,
+      points,
+      nAttempts,
+      // DB stores 0 and 1 even if the column is declared as BOOLEAN
+      isCorrect: isCorrect === null ? undefined : !!isCorrect,
+    }) as AnswerValue & {questionId: string, nAttempts: number}),
+    ...db.all(`
         SELECT questionId, group_concat(u.filename, "\n") as files, 1 as nAttempts FROM (
           SELECT q.questionId, a.id as answerId,
                  ROW_NUMBER() OVER (PARTITION BY a.questionId ORDER BY a.createdAt DESC) AS rn
@@ -213,32 +211,32 @@ export const getLastAnswers = async ({ accessToken, bookId, group }: {
         WHERE rn = 1
         GROUP BY t.answerId;`,
         [userId, bookId, group ?? null]
-      )).map(({files, questionId, nAttempts}) => ({
-        type: "files",
-        questionId,
-        nAttempts,
-        files: files ? files.split("\n") : [],
-      }) as AnswerFile & {questionId: string, nAttempts: number})
+    ).map(({files, questionId, nAttempts}) => ({
+      type: "files",
+      questionId,
+      nAttempts,
+      files: files ? files.split("\n") : [],
+    }) as AnswerFile & {questionId: string, nAttempts: number})
   ];
 
-  const correctAnswers =
-    (await db.all(`
-      SELECT q.questionId, q.answer
-      FROM questions q
-      JOIN books_chapters bc ON q.chapterId = bc.chapterId
-      WHERE bc.bookId = ?
-        AND q.answer IS NOT NULL
-        AND (
-          q.type LIKE 'upload%' OR
-          (SELECT COUNT(*)
-             FROM answers a
-             LEFT JOIN groups g ON a.groupId = g.id
-             WHERE a.questionId = q.id
-             AND userId = ? AND bookId = ? AND g.name IS ?
-          ) >= q.maxAttempts
-        )`,
-      [bookId, userId, bookId, group]
-    ) as CorrectAnswers);
+  const correctAnswers = db.all<CorrectAnswers[0]>(`
+    SELECT q.questionId, q.answer
+    FROM questions q
+    JOIN books_chapters bc ON q.chapterId = bc.chapterId
+    WHERE bc.bookId = ?
+      AND q.answer IS NOT NULL
+      AND (
+        q.type LIKE 'upload%' OR
+        (SELECT COUNT(*)
+           FROM answers a
+           LEFT JOIN groups g ON a.groupId = g.id
+           WHERE a.questionId = q.id
+           AND userId = ? AND bookId = ? AND g.name IS ?
+        ) >= q.maxAttempts
+      )`,
+    [bookId, userId, bookId, group]
+  );
+
   return {answers, correctAnswers};
 }
 
@@ -275,8 +273,7 @@ export const getAnswersInBook = async (
   }
   const resultTable: AnswersInBook = [];
   let lastRow: AnswerRow | undefined;
-  (
-    (await db.all(`
+   db.all<AnswerRecord & UserDesc & {bookId: number, questionId: string}>(`
       SELECT a.createdAt,
              a.userId, 
              a.groupId,
@@ -300,8 +297,6 @@ export const getAnswersInBook = async (
       HAVING (q.type NOT LIKE 'upload%') OR (q.type LIKE 'upload%' AND count(up.answerId) > 0)
       ORDER BY a.userId, a.groupId, a.createdAt`,
       [bookId, ...(groupId ? [groupId] : [])]
-    )) as (AnswerRecord & UserDesc & {
-      bookId: number, questionId: string})[]
   )
   .forEach(({isCorrect, userId, groupId, questionId, name, surname, email, ...rest}) => {
     // Different SQL dialects have different ways to do this, so we do it in JS
@@ -337,8 +332,7 @@ export const getAnswersFilesInBook = async (
   groupId: number | null = null
 ): Promise<FileAnswersInBook[] | false> =>
   (await isAdminFor({accessToken, bookId})
-  ) && (
-    (await db.all(`
+  ) && db.all<Omit<FileAnswersInBook, "fileNames"> & {answer: string}>(`
       SELECT groupId, qId, accessToken, answer, "group", userId, name, surname, email, questionId
       FROM (
         SELECT a.groupId,
@@ -363,7 +357,6 @@ export const getAnswersFilesInBook = async (
       WHERE rn = 1; 
       `,
       [bookId, ...(groupId ? [groupId] : [])]
-    )) as (Omit<FileAnswersInBook, "fileNames"> & {answer: string})[]
   )
   .map(({answer, ...rest}) => ({fileNames: answer.split("\n"), ...rest}));
 
@@ -385,8 +378,7 @@ export const getUserFilesInBook = async (
   qId: number | null;
 }) : Promise<UserFileAnswersInBook[] | false> =>
   (await isAdminFor({accessToken, bookId})
-  ) && (
-    (await db.all(`
+  ) && db.all<Omit<UserFileAnswersInBook, "fileNames"> & {answer: string}>(`
       SELECT groupId, qId, accessToken, answer, "group", questionId
       FROM (
         SELECT
@@ -410,7 +402,6 @@ export const getUserFilesInBook = async (
       WHERE rn = 1;
       `,
       [userId, bookId, ...(groupId ? [groupId] : []), ...(qId ? [qId] : [])]
-    )) as (Omit<UserFileAnswersInBook, "fileNames"> & {answer: string})[]
   ).map(({answer, ...rest}) => ({fileNames: answer.split(":"), ...rest}));
 
 export type UsersPoints = {
@@ -431,28 +422,26 @@ export const getCollectionResults = async (
 
   const results: PointsInCollection = [];
   let lastRow: PointsRow | undefined;
-  (
-    (await db.all(
-      `SELECT u.id as userId,
-              u.name,
-              u.surname,
-              u.email,
-              a.groupId,
-              b.id as bookId,
-              b.title,
-              SUM(a.points) AS points
-       FROM collections
-       JOIN collections_books cb ON collections.id = cb.collectionId
-       JOIN books_chapters bc ON cb.bookId = bc.bookId
-       JOIN books b ON cb.bookId = b.id
-       JOIN questions q ON bc.chapterId = q.chapterId
-       JOIN answers a ON q.id = a.questionId
-       JOIN users u ON a.userId = u.id
-       WHERE collections.id = ? ${groupId ? "AND a.groupId = ?" : ""}
-       GROUP BY u.id, a.groupId, b.id
-       ORDER BY u.id`,
-      [collectionId, ...(groupId ? [groupId] : [])]
-    )) as (UserDesc & { bookId: number, title: string, points: number })[]
+  db.all<UserDesc & { bookId: number, title: string, points: number }>(
+    `SELECT u.id as userId,
+            u.name,
+            u.surname,
+            u.email,
+            a.groupId,
+            b.id as bookId,
+            b.title,
+            SUM(a.points) AS points
+     FROM collections
+     JOIN collections_books cb ON collections.id = cb.collectionId
+     JOIN books_chapters bc ON cb.bookId = bc.bookId
+     JOIN books b ON cb.bookId = b.id
+     JOIN questions q ON bc.chapterId = q.chapterId
+     JOIN answers a ON q.id = a.questionId
+     JOIN users u ON a.userId = u.id
+     WHERE collections.id = ? ${groupId ? "AND a.groupId = ?" : ""}
+     GROUP BY u.id, a.groupId, b.id
+     ORDER BY u.id`,
+    [collectionId, ...(groupId ? [groupId] : [])]
   )
     .forEach(({userId, groupId, name, surname, email, bookId, points}) => {
       if (userId != lastRow?.userId || groupId != lastRow?.groupId) {
@@ -465,31 +454,28 @@ export const getCollectionResults = async (
 }
 
 export const getCollectionHasQuestions = async (collectionId: number): Promise<boolean> =>
-  !!(await db.all(
-    `SELECT DISTINCT 1
-       FROM collections
-       JOIN collections_books cb ON collections.id = cb.collectionId
+  !!db.get(
+    `SELECT 1
+       FROM collections_books cb
        JOIN books_chapters bc ON cb.bookId = bc.bookId
-       JOIN books b ON cb.bookId = b.id
        JOIN questions q ON bc.chapterId = q.chapterId
-       WHERE collections.id = ?`,
+       WHERE cb.collectionId = ?
+       LIMIT 1`,
     [collectionId]
-  ));
+  );
 
 export const getCollectionBooksWithQuestions = async (collectionId: number): Promise<Record<number, number | null>> =>
   Object.fromEntries(
-    (await db.all(
+    db.all<{bookId: number, threshold: number | null}>(
       `SELECT b.id as bookId, b.quizThreshold * SUM(q.maxPoints) as threshold
-       FROM collections
-       JOIN collections_books cb ON collections.id = cb.collectionId
-       JOIN books_chapters bc ON cb.bookId = bc.bookId
+       FROM collections_books cb
        JOIN books b ON cb.bookId = b.id
+       JOIN books_chapters bc ON b.id = bc.bookId
        JOIN questions q ON bc.chapterId = q.chapterId
-       WHERE collections.id = ?
-       GROUP BY b.id
-       `,
-     [collectionId]
-    )).map(({bookId, threshold}) => [bookId, threshold])
+       WHERE cb.collectionId = ?
+       GROUP BY b.id`,
+      [collectionId]
+    ).map(({bookId, threshold}) => [bookId, threshold])
   );
 
 export type CollectionStats = {
@@ -508,7 +494,7 @@ export const getUserCollectionStats =
     return null;
   }
   return Object.fromEntries(
-    (await db.all<CollectionStats & {bookId: number}>(
+    db.all<CollectionStats & {bookId: number}>(
       `SELECT
          books.id as bookId,
          SUM(CASE WHEN ans.id IS NOT NULL THEN 1 ELSE 0 END) AS answered,
@@ -531,7 +517,7 @@ export const getUserCollectionStats =
        ) ans ON books.id = ans.bookId AND ans.questionId = q.id
        WHERE COALESCE(rn,1) = 1 AND cb.collectionId = ?
        GROUP BY books.id;
-    `, [userId, collectionId]))
+    `, [userId, collectionId])
     .map(({bookId, ...rest}) => [bookId, rest] as [number, Omit<CollectionStats, "bookId">])
   );
 }

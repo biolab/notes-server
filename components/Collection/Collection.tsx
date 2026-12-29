@@ -57,7 +57,12 @@ export const Collection = ({
 }: CollectionProps) => {
   const [hasQuestions, setHasQuestions] = React.useState<boolean | null>(null);
   React.useEffect(() => {
-    getCollectionHasQuestions(collectionId).then(setHasQuestions);
+    getCollectionHasQuestions(collectionId)
+      .then(setHasQuestions)
+      .catch(() => {
+        console.error("Failed to check whether collection has questions");
+        setHasQuestions(false)
+      });
   },
   [collectionId]);
 
@@ -67,13 +72,23 @@ export const Collection = ({
     if (!user) {
       return;
     }
-    isAdminFor({accessToken: user.accessToken, collectionId}).then(setIsAdmin);
+    isAdminFor({accessToken: user.accessToken, collectionId})
+      .then(setIsAdmin)
+      .catch(() => {
+        console.error("Failed to check admin status");
+        setIsAdmin(false);
+      });
   },
   [user, collectionId]);
 
   const [publicCollection, setPublicCollection] = useState<LinkDesc | null>(null);
   React.useEffect(() => {
-    getPublicCollection(collectionId).then(setPublicCollection);
+    getPublicCollection(collectionId)
+      .then(setPublicCollection)
+      .catch(() => {
+        console.error("Failed to fetch parent collection");
+        setPublicCollection(false);
+      });
   }, [collectionId]);
 
   const [collectionStats, setCollectionStats] = useState<Record<string, CollectionStats> | null | undefined>(undefined);
@@ -81,7 +96,12 @@ export const Collection = ({
     if (!user) {
       return;
     }
-    getUserCollectionStats(user.accessToken, collectionId).then(setCollectionStats);
+    getUserCollectionStats(user.accessToken, collectionId)
+      .then(setCollectionStats)
+      .catch(() => {
+        console.error("Failed to fetch user collection stats");
+        setCollectionStats(undefined)
+      });
   }, [user, collectionId]);
 
   const publicProvider = usePublicProvider(slug);

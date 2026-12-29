@@ -56,7 +56,7 @@ export const getCollection = async (id: number): Promise<CollectionProps> => {
 export const getGroups = async (
   collectionId: number, withQuestions=false
 ): Promise<GroupList> =>
-  (await db.all(
+  db.all(
     `SELECT DISTINCT g.id, g.name
      FROM collections_books cb
      JOIN books_groups bg ON cb.bookId = bg.bookId
@@ -69,17 +69,17 @@ export const getGroups = async (
      ORDER BY g.name
      `,
     [collectionId]
-  )) as {id: number, name: string}[];
+  );
 
 export const getCollectionsWithCollection = async (collectionId: number): Promise<ItemDesc[]> =>
-  (await db.all(
+  db.all(
     `SELECT collections.id, collections.path as slug, collections.title
      FROM collections
      JOIN collections_collections cb ON collections.id = cb.collectionId
      WHERE cb.subCollectionId = ? AND collections.public = 1
      `,
     [collectionId]
-  )) as ItemDesc[];
+  );
 
 export const getPublicCollection = async (collectionId: number): Promise<LinkDesc> =>
   getPublicLink(getCollectionsWithCollection(collectionId))

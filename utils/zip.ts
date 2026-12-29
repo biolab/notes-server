@@ -87,13 +87,13 @@ export const removeFile = async (
   if (!file) {
     // Remove whole directory
     await fs.promises.rm(dir!, {force: true, recursive: true});
-    await db.run(`DELETE FROM uploads WHERE answerId = ?`, [lastAttemptId]);
+    db.run(`DELETE FROM uploads WHERE answerId = ?`, [lastAttemptId]);
   }
   else {
     try {
       const safeFile = path.basename(file);
       await fs.promises.rm(path.join(/* turbopackIgnore: true */ dir!, safeFile), {force: true});
-      await db.run(`DELETE FROM uploads WHERE answerId = ? AND filename = ?`, [lastAttemptId, safeFile]);
+      db.run(`DELETE FROM uploads WHERE answerId = ? AND filename = ?`, [lastAttemptId, safeFile]);
     }
     catch (err) {
       return { status: "error", message: `Failed to remove file ${file}: ${err instanceof Error ? err.message : String(err)}`};

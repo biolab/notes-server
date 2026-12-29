@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     const filePath = path.posix.join(dir, fileName);
     writeFileSync(filePath, buffer);
 
-    await db.run(
+    db.run(
       `INSERT INTO uploads (answerId, filename, size) VALUES (?, ?, ?)
        ON CONFLICT (answerId, filename) DO
            UPDATE SET size = excluded.size, createdAt = CURRENT_TIMESTAMP

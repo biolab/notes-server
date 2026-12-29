@@ -23,7 +23,7 @@ export const getBookSlug = async (id: number): Promise<string | null> => {
 type PrevAndNext = {next?: LinkDesc, previous?: LinkDesc};
 
 const prevAndNext = async (bookId: number): Promise<PrevAndNext> => {
-  const collectionPositions = await db.all(
+  const collectionPositions = db.all(
     `SELECT collectionId, position FROM collections_books WHERE bookId = ?`,
     [bookId]);
   if (collectionPositions.length !== 1) {
@@ -120,7 +120,7 @@ export const getBook = async (id: number): Promise<BookProps> => {
 };
 
 export const getGroups = async (bookId: number): Promise<GroupList> =>
-  (await db.all(
+  db.all<{id: number, name: string}>(
     `SELECT g.id, g.name
      FROM books_groups bg
      JOIN groups g on g.id = bg.groupId
@@ -128,7 +128,7 @@ export const getGroups = async (bookId: number): Promise<GroupList> =>
      ORDER BY position
     `,
     [bookId]
-  )) as {id: number, name: string}[];
+  );
 
 export const getGroupId = async (groupName: string | undefined | null, bookId: number | undefined
 ): Promise<number | null> => {
@@ -153,14 +153,14 @@ export const getGroupName = async (groupId: number): Promise<string | null> => {
 }
 
 export const getCollectionsWithBook = async (bookId: number): Promise<ItemDesc[]> =>
-  (await db.all(
+  db.all<ItemDesc>(
     `SELECT collections.id, collections.path as slug, collections.title
      FROM collections
      JOIN collections_books cb ON collections.id = cb.collectionId
      WHERE cb.bookId = ? AND collections.public = 1
      `,
     [bookId]
-  )) as ItemDesc[];
+  );
 
 export const getPublicCollection = async (bookId: number): Promise<LinkDesc> =>
   getPublicLink(getCollectionsWithBook(bookId));

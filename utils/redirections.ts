@@ -2,14 +2,15 @@ import db from "@/utils/db";
 
 let redirections: [string, string][] | null = null;
 
-export async function loadRedirections() {
-  redirections = (await db.all("SELECT path, target FROM redirections"))
-      .map(({path, target}) => [path, target] as [string, string]);
+export function loadRedirections() {
+  redirections = db.all(
+    "SELECT path, target FROM redirections ORDER BY LENGTH(path) DESC"
+  ).map(({path, target}) => [path, target] as [string, string]);
 }
 
-export const getRedirections = async () => {
+export const getRedirections = () => {
   if (!redirections) {
-    await loadRedirections();
+    loadRedirections();
   }
   return redirections!;
 }

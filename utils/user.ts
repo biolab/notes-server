@@ -1,7 +1,7 @@
 import db from "@/utils/db";
 
-export const getUserId = async (accessToken: string) => {
-  const user = accessToken && await db.get(
+export const getUserId = (accessToken: string) => {
+  const user = accessToken && db.get(
     `SELECT id FROM users WHERE accessToken = ?`,
     [accessToken]);
   if (!user) {
