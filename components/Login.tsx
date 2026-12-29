@@ -149,7 +149,7 @@ function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
                 <div className="flex items-end">
                   <button
                     disabled={!isValidEmail || !!state}
-                    onClick={(e) => { onSubmit(e, true); }}
+                    onClick={(e) => { void onSubmit(e, true); }}
                     className="
                 border-1 rounded h-10 px-4 flex items-center justify-center
                 hover:border-2
@@ -256,7 +256,7 @@ function Login({title, bookId, requireEmail, redirect, slug, groups, t}: {
                 || askToken && !token
                 || !!state && state !== "UNKNOWN_MAIL"
               }
-              onClick={(e) => { onSubmit(e, false); }}
+              onClick={(e) => { void onSubmit(e, false); }}
               className="
               border-1 rounded h-10 px-4 flex items-center justify-center
               hover:border-2

@@ -24,6 +24,7 @@ export const Quiz = ({title, children}: {
     }
   }, {});
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- must match the type in QuizContext
   const answerQuestion = async (answer: AnswerValueData & {questionId: string}) => {
     pendingAnswersReducer({type: "add", value: answer});
     return true;

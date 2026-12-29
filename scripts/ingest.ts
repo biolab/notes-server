@@ -65,7 +65,7 @@ const ask = (question: string): Promise<string> => {
   }));
 }
 
-(async () => {
+void (async () => {
   if (recreate) {
     const answer =
       process.env.NEXT_PUBLIC_DEVELOPMENT ? "y"
@@ -74,7 +74,7 @@ const ask = (question: string): Promise<string> => {
     if (answer.toLowerCase() !== "y") {
       process.exit();
     }
-    await rebuildDatabase();
+    rebuildDatabase();
   }
 
   await updateDb(prefix, check, force, linksFile, dev).catch((err) => {

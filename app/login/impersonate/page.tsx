@@ -15,7 +15,10 @@ function Impersonate()  {
   const [users, setUsers] = useState<UserList>([]);
   useEffect(() => {
     if (user) {
-      getUsers(user.accessToken).then(setUsers);
+      getUsers(user.accessToken).then(setUsers).catch(() => {
+        console.log("Failed to fetch users for impersonation");
+        setUsers([]);
+      });
     }
     }, [user, setUsers]);
 

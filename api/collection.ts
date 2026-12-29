@@ -17,10 +17,10 @@ export type CollectionProps = {
 }
 
 export const getCollection = async (id: number): Promise<CollectionProps> => {
-  const collection = await db.get(`SELECT * FROM collections WHERE id = ?`, [id]);
+  const collection = db.get(`SELECT * FROM collections WHERE id = ?`, [id]);
   const ifHidePrivate = (s: string) => showUnpublished ? "" : s;
 
-  const books = await db.all(
+  const books = db.all(
     `SELECT books.id, books.path as slug, books.title, books.subtitle
      FROM collections_books coll_books
      LEFT JOIN books ON books.id = bookId
@@ -29,7 +29,7 @@ export const getCollection = async (id: number): Promise<CollectionProps> => {
      ORDER BY position`,
     [id])
 
-  const collections = await db.all(
+  const collections = db.all(
     `SELECT coll.id, coll.path as slug, coll.title, coll.subtitle
      FROM collections_collections coll_coll
      LEFT JOIN collections coll ON coll.id = subCollectionId
@@ -56,7 +56,7 @@ export const getCollection = async (id: number): Promise<CollectionProps> => {
 export const getGroups = async (
   collectionId: number, withQuestions=false
 ): Promise<GroupList> =>
-  (await db.all(
+  db.all(
     `SELECT DISTINCT g.id, g.name
      FROM collections_books cb
      JOIN books_groups bg ON cb.bookId = bg.bookId
@@ -69,17 +69,17 @@ export const getGroups = async (
      ORDER BY g.name
      `,
     [collectionId]
-  )) as {id: number, name: string}[];
+  );
 
 export const getCollectionsWithCollection = async (collectionId: number): Promise<ItemDesc[]> =>
-  (await db.all(
+  db.all(
     `SELECT collections.id, collections.path as slug, collections.title
      FROM collections
      JOIN collections_collections cb ON collections.id = cb.collectionId
      WHERE cb.subCollectionId = ? AND collections.public = 1
      `,
     [collectionId]
-  )) as ItemDesc[];
+  );
 
 export const getPublicCollection = async (collectionId: number): Promise<LinkDesc> =>
   getPublicLink(getCollectionsWithCollection(collectionId))

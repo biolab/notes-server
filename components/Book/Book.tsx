@@ -149,9 +149,19 @@ export const Book = (
         setAnswers(null);
       });
 
-    isAdminFor({accessToken: user.accessToken, bookId}).then(setIsAdmin);
+    isAdminFor({accessToken: user.accessToken, bookId})
+      .then(setIsAdmin)
+      .catch(() => {
+        console.error("Failed to check admin status");
+        setIsAdmin(false)
+      });
 
-    getAnswersInBook(bookId, user.accessToken).then(setAllAnswers);
+    getAnswersInBook(bookId, user.accessToken)
+      .then(setAllAnswers)
+      .catch(() => {
+        console.error("Failed to fetch answers in book");
+        setAllAnswers(false);
+      });
   }, [t, user, user?.accessToken, resolvedGroup, bookId]);
 
   const [showAnswers, setShowAnswers] = useState(false);
@@ -187,7 +197,12 @@ export const Book = (
 
   const [publicCollection, setPublicCollection] = useState<LinkDesc | null>(null);
   React.useEffect(() => {
-    getPublicCollection(bookId).then(setPublicCollection);
+    getPublicCollection(bookId)
+      .then(setPublicCollection)
+      .catch(() => {
+        console.error("Failed to fetch parent collection");
+        setPublicCollection(false);
+      });
   }, [bookId]);
 
   const publicProvider = usePublicProvider(slug);

@@ -34,11 +34,11 @@ export default async function CollectionOrBookPage(
   });
   const token = Array.isArray(tokenParam) ? tokenParam[0] : tokenParam;
 
-  for (const [from, to] of await getRedirections()) {
-    if (from === path || path.startsWith(from + "/")) {
-      const destination = to + path.slice(from.length);
-      redirect(destination);
-    }
+  const redirection = getRedirections()
+    .find(([from]) => path === from || path.startsWith(from + "/"));
+  if (redirection) {
+    const [from, to] = redirection;
+    redirect(to + path.slice(from.length));
   }
 
   const results = resultsParam !== undefined;

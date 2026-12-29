@@ -62,14 +62,24 @@ export function BookResults({bookId, slug, frontmatter, chapters}: BookProps) {
   const [results, setResults] = React.useState<AnswersInBook | false | null>(null);
   React.useEffect(() => {
       if (user) {
-        getAnswersInBook(bookId, user.accessToken || "").then(setResults);
+        getAnswersInBook(bookId, user.accessToken || "")
+          .then(setResults)
+          .catch(() => {
+            console.error("Failed to fetch answers in book");
+            setResults(false);
+          });
       }
     },
     [user, user?.accessToken, bookId]);
 
   const [groups, setGroups] = React.useState<GroupList>([]);
   React.useEffect(() => {
-      getBookGroups(bookId).then(setGroups);
+      getBookGroups(bookId)
+        .then(setGroups)
+        .catch(() => {
+          console.error("Failed to fetch book groups");
+          setGroups([])
+        });
     },
     [bookId]);
 
@@ -258,24 +268,34 @@ export function CollectionResults({collectionId, frontmatter, books}: Collection
   const {user} = React.useContext(UserContext);
   React.useEffect(() => {
       if (user) {
-        getCollectionResults(collectionId, user?.accessToken || "").then(setResults);
+        getCollectionResults(collectionId, user?.accessToken || "")
+          .then(setResults)
+          .catch(() => setResults(false));
       }
     },
     [user, user?.accessToken, collectionId]);
 
   const [groups, setGroups] = React.useState<GroupList>([]);
   React.useEffect(() => {
-      getCollectionGroups(collectionId, true).then(setGroups);
+      getCollectionGroups(collectionId, true)
+        .then(setGroups)
+        .catch(() => setGroups([]));
     },
     [collectionId]);
 
   const [actBooks, setActBooks] = React.useState<ItemDesc[]>([]);
   const [thresholds, setThresholds] = React.useState<Record<number, number | null>>({});
   React.useEffect(() => {
-      getCollectionBooksWithQuestions(collectionId).then((thresholds) => {
-        setActBooks(books.filter(({id}) => thresholds[id] !== undefined));
-        setThresholds(thresholds);
-      });
+      getCollectionBooksWithQuestions(collectionId)
+        .then((thresholds) => {
+          setActBooks(books.filter(({id}) => thresholds[id] !== undefined));
+          setThresholds(thresholds);
+        })
+        .catch(() => {
+          console.log("Failed to fetch collection books with questions");
+          setActBooks([]);
+          setThresholds({});
+        });
     },
     [collectionId, books]);
 

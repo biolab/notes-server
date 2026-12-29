@@ -1,37 +1,36 @@
-import { Database } from "sqlite";
+import { Database } from "@/utils/sqlite";
 import fs from "fs";
 
 import { elide } from "@/utils/string";
 
-import { Defaults, serializedContent } from "./md-helpers";
+import { clearSerialized, Defaults, serializedContent, storedContent } from "./md-helpers";
 import { parseCollection, RawCollectionDef } from "./collection";
 import { parseBook, RawBookDef, RawChapterDef } from "./book";
 import { gatherRedirections, updateRedirections } from "./redirections";
-import { catchErrors, hasError, logError, logWarning, printWarnings, resetError } from "./errors";
+import { catchErrors, catchErrorsSync, hasError, logError, logWarning, printWarnings, resetError } from "./errors";
 import { MailPath } from "@/ingest/mail";
 import { inheritableResourcesFromPath } from "@/ingest/inheritables";
 import {joinedPath} from "@/ingest/paths";
 import {load} from "js-yaml";
 import { UnlockChaptersOnAnswersOptions, InheritableResources, LinkList } from "@/types";
 
-const extractBookQuestions = async (
+const extractBookQuestions = (
   book: RawBookDef,
   db: Database
 ) => {
   type QuestionAndChapter = { chapter: string; questionId: string };
   const bookQuestions: QuestionAndChapter[] = [];
-  for (const {chapterPath, mdxContent, questions} of book.chapters) {
+  book.chapters.forEach(({chapterPath, mdxContent, questions}) => {
     if (!mdxContent) {
       bookQuestions.push(...
-        (
-          (await db.all(`
+        db.all<{ questionId: string }>(`
               SELECT questionId
               FROM questions
               JOIN chapters ON questions.chapterId = chapters.id
               WHERE chapters.path = ?`,
               [chapterPath])
-          ) as { questionId: string }[]
-        ).map(({questionId}) => ({chapter: chapterPath, questionId}))
+
+        .map(({questionId}) => ({chapter: chapterPath, questionId}))
       );
     } else {
       bookQuestions.push(...
@@ -42,19 +41,19 @@ const extractBookQuestions = async (
         )
       );
     }
-  }
+  });
   const questionsByChapters: {[questionId: string]: string[]} = {};
-  for (const { chapter, questionId } of bookQuestions) {
+  bookQuestions.forEach(({ chapter, questionId }) => {
     if (questionsByChapters[questionId] === undefined) {
       questionsByChapters[questionId] = [];
     }
     questionsByChapters[questionId].push(`- ${chapter}`);
-  }
+  });
 
   return {bookQuestions, questionsByChapters};
 }
 
-const checkQuestions = async (
+const checkQuestions = (
   books: RawBookDef[],
   allBookSlugs: Set<string>,
   db: Database,
@@ -63,7 +62,7 @@ const checkQuestions = async (
   // All books that include questions with answers must exist (with the same slug)
   // JOIN answers ON questions.id = answers.questionId filters out the questions
   // that do not have answers.
-  (await db.all(
+  db.all(
     `SELECT DISTINCT books.path
      FROM books
      JOIN books_chapters ON books.id = books_chapters.bookId
@@ -72,15 +71,15 @@ const checkQuestions = async (
      JOIN answers ON questions.id = answers.questionId
      ${pathPrefix ? "WHERE books.path LIKE ?" : ""}
      `,
-    pathPrefix ? [`${pathPrefix}/%`] : []
-  )).filter(({path}) => !allBookSlugs.has(path))
+    pathPrefix ? [`${pathPrefix}/%`] : [])
+    .filter(({path}) => !allBookSlugs.has(path))
     .forEach(({path}) =>
       logWarning(path, "A book that contains question(s) has been removed.")
     );
 
-  for (const book of books) {
+  books.forEach((book) => {
     const pastQuestions = (
-      (await db.all(
+      db.all<{questionId: string, hasAnswer: boolean}>(
         `
                 SELECT DISTINCT questions.questionId, a.id IS NOT NULL AS hasAnswer
                 FROM questions
@@ -90,9 +89,9 @@ const checkQuestions = async (
                          LEFT JOIN answers a ON questions.id = a.questionId AND a.bookId = books.id
                 WHERE books.path = ?`,
         [book.slug]
-      )) as {questionId: string, hasAnswer: boolean}[]
+      )
     );
-    const { bookQuestions, questionsByChapters } = await extractBookQuestions(book, db);
+    const { bookQuestions, questionsByChapters } = extractBookQuestions(book, db);
     const missingQuestions = pastQuestions.filter(
       ({questionId, hasAnswer}) => hasAnswer && !questionsByChapters[questionId]
     );
@@ -117,7 +116,7 @@ const checkQuestions = async (
         logWarning("", "");
       }
     }
-  }
+  });
 }
 
 
@@ -161,7 +160,7 @@ const checkBooks = async (
     }
 
     // Check that no questions within the same book have the same questionId
-    Object.entries((await extractBookQuestions(book, db)).questionsByChapters)
+    Object.entries(extractBookQuestions(book, db).questionsByChapters)
       .filter(([, chapters]) => chapters.length > 1)
       .forEach(([questionId, chapters]) => {
         logError(
@@ -296,18 +295,18 @@ const checkCollections = async (
   }
 };
 
-const insertChapter = async (
+const insertChapter = (
   chapter: RawChapterDef,
   language: string,
   db: Database,
   buildId: number // use -1 to force
 ) => {
   if (chapter.mdxContent === null) {
-    const chapterId = (await db.get(
+    const chapterId = db.get(
       `UPDATE chapters SET lastBuildId = ? WHERE path = ? RETURNING id`,
       [buildId, chapter.chapterPath]
-    )).id;
-    await db.get(
+    ).id;
+    db.get(
       `UPDATE questions SET lastBuildId = ? WHERE chapterId=?`,
       [buildId, chapterId]
     );
@@ -315,9 +314,9 @@ const insertChapter = async (
   }
   const { chapterPath, mdxContent, questions,
           frontmatter: {title, omitAsChapter} } = chapter;
-  const content = await serializedContent(mdxContent, language, chapterPath);
+  const content = storedContent(mdxContent, language, chapterPath);
   const chapterId = (
-    await db.get(
+    db.get(
       `
           INSERT INTO chapters (lastBuildId, path, title, omitAsChapter, content)
           VALUES (?, ?, ?, ?, ?)
@@ -331,8 +330,8 @@ const insertChapter = async (
   ).id;
 
   let position = 0;
-  for (const {questionId, question, type, options, answer, maxPoints, maxAttempts} of questions) {
-    await db.run(
+  questions.forEach(({questionId, question, type, options, answer, maxPoints, maxAttempts}) => {
+    db.run(
       `
           INSERT INTO questions (chapterId, position, questionId, question, options, answer, maxPoints, maxAttempts, type, lastBuildId)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -347,10 +346,10 @@ const insertChapter = async (
       [chapterId, position++, questionId, question, JSON.stringify(options),
        answer, maxPoints, maxAttempts, type, buildId]
     );
-  }
+  });
 };
 
-const insertChapters = async (
+const insertChapters = (
   books: RawBookDef[],
   db: Database,
   buildId: number
@@ -365,12 +364,12 @@ const insertChapters = async (
       )
     )
   )
-  for (const [chapter, language] of Object.values(uniqueChapters)) {
-    await insertChapter(chapter, language, db, buildId);
-  }
+  Object.values(uniqueChapters).forEach(([chapter, language]) => {
+    insertChapter(chapter, language, db, buildId);
+  });
 };
 
-const insertBook = async (
+const insertBook = (
   book: RawBookDef,
   allGroups: Record<string, number>,
   allTokens: Record<string, number>,
@@ -384,9 +383,9 @@ const insertBook = async (
       coverImg, requireLogin, quizThreshold, unlockChaptersOnAnswers, env, groups, tokens
     }
   } = book;
-  const content = await serializedContent(mdxContent, language, slug);
+  const content = storedContent(mdxContent, language, slug);
   // Do not change this to "DELETE + INSERT" because it will delete rows that use this book's id as foreign key.
-  const {id: bookId} = await db.get(
+  const {id: bookId} = db.get(
     `
         INSERT INTO books (lastBuildId,
                            path, title, subtitle,
@@ -419,51 +418,49 @@ const insertBook = async (
     ]
   );
 
-  await db.run(`DELETE FROM books_groups WHERE bookId = ?`, [bookId]);
+  db.run(`DELETE FROM books_groups WHERE bookId = ?`, [bookId]);
   const groups_tokens =
     groups ? (Array.isArray(groups) ? groups : Object.entries(groups))
     : tokens ? tokens.map((t: string) => [null, t])
     : [];
   let position = 1;
-  for(const group_token of groups_tokens) {
+  groups_tokens.forEach((group_token) => {
     const [group, token] = typeof(group_token) === "string" ? [group_token] : group_token;
     if (group && allGroups[group] === undefined) {
-      allGroups[group] = (await db.get(`
+      allGroups[group] = db.get(`
         INSERT INTO groups (name) VALUES (?) RETURNING id`,
-        [group])).id;
+        [group]).id;
     }
     if (token && allTokens[token] === undefined) {
-      allTokens[token] = (await db.get(`
+      allTokens[token] = db.get(`
         INSERT INTO tokens (token) VALUES (?) RETURNING id`,
-        [token])).id;
+        [token]).id;
     }
-    await db.run(`
+    db.run(`
       INSERT INTO books_groups (bookId, groupId, tokenId, position)
       VALUES (?, ?, ?, ?)
       ON CONFLICT DO NOTHING`,
       [bookId, group && allGroups[group], token && allTokens[token], position++]);
-  }
+  });
 
-  await db.run(`DELETE FROM books_chapters WHERE bookId = ?`, [bookId]);
-  await Promise.all(
-    chapters.map(({ chapterPath }, position) =>
-      db.run(
-        `
-            INSERT INTO books_chapters (bookId, chapterId, position, lastBuildId)
-            SELECT ?, id, ?, ?
-            FROM chapters
-            WHERE path = ?
-            ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId,
-                                      position = excluded.position
-        `,
-        [bookId, position, buildId, chapterPath]
-      )
+  db.run(`DELETE FROM books_chapters WHERE bookId = ?`, [bookId]);
+  chapters.forEach(({ chapterPath }, position) =>
+    db.run(
+      `
+          INSERT INTO books_chapters (bookId, chapterId, position, lastBuildId)
+          SELECT ?, id, ?, ?
+          FROM chapters
+          WHERE path = ?
+          ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId,
+                                    position = excluded.position
+      `,
+      [bookId, position, buildId, chapterPath]
     )
   );
 
-  await db.run(`DELETE FROM book_admins WHERE bookId = ?`, [bookId]);
-  for (const adminEmail of book.frontmatter.admins || []) {
-    await db.run(
+  db.run(`DELETE FROM book_admins WHERE bookId = ?`, [bookId]);
+  (book.frontmatter.admins || []).forEach(adminEmail => {
+    db.run(
       `
           INSERT INTO book_admins (bookId, email)
           VALUES (?, ?)
@@ -471,39 +468,39 @@ const insertBook = async (
       `,
       [bookId, adminEmail]
     );
-  }
+  });
 };
 
-const insertBooks = async (
+const insertBooks = (
   books: RawBookDef[],
   db: Database,
   buildId: number
 ) => {
   const allGroups = Object.fromEntries(
-    ((await db.all(`SELECT * FROM groups`)) as {name: string, id: number}[])
+    db.all<{name: string, id: number}>(`SELECT * FROM groups`)
       .map(({name, id}) => [name, id]));
   const allTokens = Object.fromEntries(
-    ((await db.all(`SELECT * FROM tokens`)) as {token: string, id: number}[])
+    db.all<{token: string, id: number}>(`SELECT * FROM tokens`)
       .map(({token, id}) => [token, id]));
 
-  for (const book of books) {
-    await insertBook(book, allGroups, allTokens, db, buildId);
-  }
+  books.forEach(book => {
+    insertBook(book, allGroups, allTokens, db, buildId);
+  });
 };
 
-const insertCollections = async (
+const insertCollections = (
   collections: RawCollectionDef[],
   db: Database,
   buildId: number
 ) => {
-  for (const {
+  collections.forEach(({
     slug: collectionSlug,
     frontmatter: { title, subTitle, public: isPublic, language, coverImg, recursiveContent },
     mdxContent
-  } of collections) {
-    const content = await serializedContent(mdxContent, language, collectionSlug);
+  }) => {
+    const content = storedContent(mdxContent, language, collectionSlug);
     // Do not change this to "DELETE + INSERT" because it will delete rows that use this collection's id as foreign key.
-    await db.get(
+    db.get(
       `
           INSERT INTO collections (lastBuildId,
                                    path, title, subtitle,
@@ -523,52 +520,49 @@ const insertCollections = async (
       [buildId, collectionSlug, title, subTitle, isPublic, language,
        coverImg, recursiveContent, content]
     );
-  }
+  });
 
-  for (const { slug: collectionSlug, frontmatter, collections: subCollections, books } of collections) {
-    const collectionId = (await db.get(`SELECT id FROM collections WHERE path = ?`, [collectionSlug])).id;
+  collections.forEach(({slug: collectionSlug, frontmatter, collections: subCollections, books}) => {
+    const collectionId = (db.get(`SELECT id FROM collections WHERE path = ?`, [collectionSlug])).id;
     const explicitBooks = !!frontmatter.books;
     const explicitCollections = !!frontmatter.collections;
-    await db.run(
+    db.run(
       `DELETE FROM collections_books WHERE collectionId = ?`,
       [collectionId]);
-    await Promise.all(
-      books.map(({ slug }, position) =>
-        db.run(
-      `
-          INSERT INTO collections_books (
-              collectionId, bookId, position, explicit, lastBuildId)
-          SELECT ?, id, ?, ?, ?
-          FROM books
-          WHERE path = ?
-          ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId,
-                                    position = excluded.position,
-                                    explicit = excluded.explicit
-      `,
-      [collectionId, position, explicitBooks, buildId, slug]))
-    );
-    await db.run(
+    books.forEach(({ slug }, position) =>
+      db.run(
+    `
+        INSERT INTO collections_books (
+            collectionId, bookId, position, explicit, lastBuildId)
+        SELECT ?, id, ?, ?, ?
+        FROM books
+        WHERE path = ?
+        ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId,
+                                  position = excluded.position,
+                                  explicit = excluded.explicit
+    `,
+    [collectionId, position, explicitBooks, buildId, slug]));
+
+    db.run(
       `DELETE FROM collections_collections WHERE collectionId = ?`,
       [collectionId]);
-    await Promise.all(
-      subCollections.map(({ slug }, position) => {
-        db.run(
-      `
-          INSERT INTO collections_collections (
-              collectionId, subCollectionId, position, explicit, lastBuildId)
-          SELECT ?, id, ?, ?, ?
-          FROM collections
-          WHERE path = ?
-          ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId,
-                                    position = excluded.position,
-                                    explicit = excluded.explicit
-      `,
-      [collectionId, position, explicitCollections, buildId, slug])})
-    );
+    subCollections.forEach(({ slug }, position) => {
+      db.run(
+    `
+        INSERT INTO collections_collections (
+            collectionId, subCollectionId, position, explicit, lastBuildId)
+        SELECT ?, id, ?, ?, ?
+        FROM collections
+        WHERE path = ?
+        ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId,
+                                  position = excluded.position,
+                                  explicit = excluded.explicit
+    `,
+    [collectionId, position, explicitCollections, buildId, slug])});
 
-    await db.run(`DELETE FROM collection_admins WHERE collectionId = ?`, [collectionId]);
-    for (const adminEmail of frontmatter.admins || []) {
-      await db.run(
+    db.run(`DELETE FROM collection_admins WHERE collectionId = ?`, [collectionId]);
+    (frontmatter.admins || []).forEach(adminEmail => {
+      db.run(
         `
           INSERT INTO collection_admins (collectionId, email)
           VALUES (?, ?)
@@ -576,64 +570,59 @@ const insertCollections = async (
       `,
         [collectionId, adminEmail]
       );
-    }
-
-  }
+    });
+  });
 };
 
-const insertResourcePaths = async (
+const insertResourcePaths = (
   paths: InheritableResources,
   db: Database,
   buildId: number
 ) => {
-  await Promise.all(
-    paths
+  paths
     .filter(({db}) => db)
-    .map(({path, type}) => {
+    .forEach(({path, type}) => {
       db.run(`
         INSERT INTO inheritables (path, type, lastBuildId)
         VALUES (?, ?, ?)
         ON CONFLICT DO UPDATE SET lastBuildId = excluded.lastBuildId
       `,
       [path, type, buildId]);
-    }));
+    });
 }
 
-const insertLoginMails = async (
+const insertLoginMails = (
   mailPaths: MailPath[],
   prefix: string,
   db: Database,
   buildId: number
 ) => {
-  await Promise.all(
-    mailPaths.map(({path, subject, plain, html}) => {
-      db.run(`
-        INSERT INTO loginmails (path, subject, plain, html, lastBuildId)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT DO UPDATE SET subject = excluded.subject,
-                                  plain = excluded.plain,
-                                  html = excluded.html,
-                                  lastBuildId = excluded.lastBuildId
-      `,
-      [path, subject, plain, html, buildId]);
-    }));
+  mailPaths.forEach(({path, subject, plain, html}) => {
+    db.run(`
+      INSERT INTO loginmails (path, subject, plain, html, lastBuildId)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT DO UPDATE SET subject = excluded.subject,
+                                plain = excluded.plain,
+                                html = excluded.html,
+                                lastBuildId = excluded.lastBuildId
+    `,
+    [path, subject, plain, html, buildId]);
+  });
 }
 
-const cleanup = async (
+const cleanup = (
   db: Database,
   pathPrefix: string,
   buildId: number
 ) => {
-  await Promise.all(
-    ["chapters", "books", "collections", "inheritables", "loginmails"].map((table) =>
-      db.run(
-        `DELETE FROM ${table}
-         WHERE (path = ? OR path LIKE ?) AND lastBuildId <> ?`,
-        [pathPrefix, pathPrefix ? pathPrefix + "/%" : "", buildId]
-      )
+  ["chapters", "books", "collections", "inheritables", "loginmails"].forEach((table) =>
+    db.run(
+      `DELETE FROM ${table}
+       WHERE (path = ? OR path LIKE ?) AND lastBuildId <> ?`,
+      [pathPrefix, pathPrefix ? pathPrefix + "/%" : "", buildId]
     )
   );
-  await db.run(
+  db.run(
     `
      DELETE FROM questions
      WHERE chapterId IN (
@@ -643,11 +632,11 @@ const cleanup = async (
   );
 }
 
-const getNewBuildId = async (db: Database, pathPrefix: string): Promise<number> =>
-  (await db.get(
+const getNewBuildId = (db: Database, pathPrefix: string): number =>
+  db.get(
     `INSERT INTO builds (path) VALUES (?) RETURNING id`,
     [pathPrefix || ""]
-  )).id;
+  ).id;
 
 export const updatePaths = async (
   bookSlugs: string[][],
@@ -661,6 +650,7 @@ export const updatePaths = async (
   links: LinkList | null
 ): Promise<boolean | number> => {
   resetError();
+  clearSerialized();
 
   const collectedDefaults = readDefaults(resourcePaths);
   const books = (await Promise.all(
@@ -669,16 +659,17 @@ export const updatePaths = async (
       async () => await parseBook(book, prevBuild, collectedDefaults))))
   ).filter(x => x) as RawBookDef[];
   const allBookSlugs = new Set(books.map(({ slug }) => slug));
-  const collections = (await Promise.all(
-    collectionSlugs.map((collection) => catchErrors(
+  const collections =
+    collectionSlugs.map((collection) => catchErrorsSync(
       collection.join("/"),
-      async () => await parseCollection(collection, collectedDefaults))))
-  ).filter(x => x) as RawCollectionDef[];
+      () => parseCollection(collection, collectedDefaults))
+    )
+      .filter(x => x) as RawCollectionDef[];
   const allCollectionSlugs = new Set(collections.map(({ slug }) => slug));
 
   assignLanguages(collections, books);
   await checkBooks(books, db, links);
-  await checkQuestions(books, allBookSlugs, db, pathPrefix);
+  checkQuestions(books, allBookSlugs, db, pathPrefix);
   await checkCollections(collections, allCollectionSlugs, allBookSlugs, links);
   const redirections = gatherRedirections(pathPrefix);
 
@@ -690,13 +681,13 @@ export const updatePaths = async (
     return true;
   }
 
-  await db.exec("BEGIN TRANSACTION");
+  db.exec("BEGIN TRANSACTION");
   let buildId: number;
   if (buildId_ === "new") {
-    buildId = await getNewBuildId(db, pathPrefix);
+    buildId = getNewBuildId(db, pathPrefix);
   }
   else {
-    await db.run(
+    db.run(
       `UPDATE builds
        SET timestamp = CURRENT_TIMESTAMP
        WHERE id = ?`,
@@ -704,33 +695,31 @@ export const updatePaths = async (
     );
     buildId = buildId_;
   }
-  await insertChapters(books, db, buildId);
-  await insertBooks(books, db, buildId);
-  await insertCollections(collections, db, buildId);
-  await insertResourcePaths(resourcePaths, db, buildId);
-  await insertLoginMails(mailPaths, pathPrefix, db, buildId);
 
-  await cleanup(db, pathPrefix, buildId);
-  await db.exec("COMMIT");
+  insertChapters(books, db, buildId);
+  insertBooks(books, db, buildId);
+  insertCollections(collections, db, buildId);
+  insertResourcePaths(resourcePaths, db, buildId);
+  insertLoginMails(mailPaths, pathPrefix, db, buildId);
 
-  // This will tell the server to update redirections, which requires it
-  // to access the database, hence it must come after the transaction to
-  // make sure the changes are committed and to avoid locking issues.
-  await updateRedirections(db, buildId, pathPrefix, redirections);
+  cleanup(db, pathPrefix, buildId);
+  updateRedirections(db, buildId, pathPrefix, redirections);
+  db.exec("COMMIT");
 
   return buildId;
 };
 
 export const updateRoot = async (db: Database) => {
-  const buildId = await getNewBuildId(db, "");
-
-  const rootCollection = await parseCollection([], []);
-  if (rootCollection.frontmatter.public) {
-    await insertCollections([rootCollection], db, buildId);
+  const rootCollection = parseCollection([], []);
+  const { mdxContent, slug, frontmatter } = rootCollection;
+  if (frontmatter.public) {
+    await serializedContent(mdxContent, frontmatter.language, slug);
   }
 
-  const resources = inheritableResourcesFromPath("");
-  await insertResourcePaths(resources, db, buildId);
-
-  await cleanup(db, "", buildId);
+  const buildId = getNewBuildId(db, "");
+  if (frontmatter.public) {
+    insertCollections([rootCollection], db, buildId);
+  }
+  insertResourcePaths(inheritableResourcesFromPath(""), db, buildId);
+  cleanup(db, "", buildId);
 }

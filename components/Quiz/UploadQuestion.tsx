@@ -26,7 +26,7 @@ export const FileQuestion = ({id, accept, multiple, ref}: {
     }
   }, [submitDisabled, preparedFiles, addFiles]);
 
-  const onFilesAdd = React.useCallback(async (newFiles: File[]) => {
+  const onFilesAdd = React.useCallback((newFiles: File[]) => {
     const filtered = newFiles.filter(({name}) =>
       !accept?.length
       || accept.includes("." + (name.toLocaleLowerCase().split('.').pop() || "")));
@@ -49,17 +49,17 @@ export const FileQuestion = ({id, accept, multiple, ref}: {
   }, [preparedFiles]);
 
   const onFileChange = React.useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
+    (event: React.ChangeEvent<HTMLInputElement>) => {
       if (event.target.files) {
-        await onFilesAdd([...event.target.files]);
+        onFilesAdd([...event.target.files]);
       }
     },
     [onFilesAdd]
   );
 
-  const onFileDrop = React.useCallback(async (event: React.DragEvent<HTMLElement>) => {
+  const onFileDrop = React.useCallback((event: React.DragEvent<HTMLElement>) => {
     event.preventDefault();
-    await onFilesAdd(
+    onFilesAdd(
       [...event.dataTransfer.items]
         .map((item: DataTransferItem) => item.getAsFile())
         .filter((item) => item !== null));

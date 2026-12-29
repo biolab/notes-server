@@ -1,7 +1,6 @@
 import { writeFileSync, statSync } from "fs";
 import path from "path";
-import sqlite3 from "sqlite3";
-import { open } from "sqlite";
+import { Database } from "@/utils/sqlite";
 import { Mutex } from 'async-mutex';
 import chokidar from "chokidar";
 
@@ -51,13 +50,9 @@ export async function updateDb(
   linksFile="",
   dev=false
 ) {
-  const db = await open({
-    filename: path.resolve(CONFIG.dbPath, "notes.sqlite"),
-    driver: sqlite3.Database,
-  });
-  await db.exec("PRAGMA foreign_keys = ON");
+  const db = new Database(path.resolve(CONFIG.dbPath, "notes.sqlite"));
   const { migrate } = await import("../utils/migrateDb.mjs");
-  await migrate(db);
+  migrate(db);
   let anyErrors = false;
 
   const links: LinkList | null = linksFile ? {} : null;
@@ -95,7 +90,7 @@ export async function updateDb(
         res = await updatePaths(bookPaths, collectionPaths, resourcePaths, mailPaths, db, buildId, prevBuild, prefix, links);
       } catch (e) {
         console.error(`Error updating ${prefix}:`, e);
-        await db.exec("ROLLBACK").catch(() => {});
+        try { db.exec("ROLLBACK"); } catch { /* no active transaction */ }
         return false;
       }
       if (res !== false) {

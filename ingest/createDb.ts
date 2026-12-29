@@ -1,37 +1,27 @@
-import sqlite3 from "sqlite3";
 import fs from "fs";
 import path from "path";
 
-import { promisify } from "util";
 import { CONFIG } from "@/utils/config";
+import { Database } from "@/utils/sqlite";
 
-
-
-export const rebuildDatabase = async () => {
+export const rebuildDatabase = () => {
   if (!fs.existsSync(CONFIG.dbPath)) {
     fs.mkdirSync(CONFIG.dbPath);
   }
-  const conn = new sqlite3.Database(path.resolve(CONFIG.dbPath, "notes.sqlite"));
-  const run = promisify(conn.run.bind(conn));
-  await run(`PRAGMA user_version = 0`);
+  // Foreign keys must be off to drop tables that others refer to
+  const db = new Database(
+    path.resolve(CONFIG.dbPath, "notes.sqlite"), { foreignKeys: false });
 
   const LAST_BUILD_ID =  "lastBuildId INTEGER NOT NULL REFERENCES builds (id) ON DELETE RESTRICT"
 
-  const handle = async (table: string) => {
-    // This is to enable having some log when recreating the database.
-    // Otherwise we get SQLITE errors with too little information.
-
-    // console.log("Dropping and recreating table:", table);
-    try {
-      await run(`DROP TABLE IF EXISTS ${table}`);
-    } catch (err) {
-      console.error(`Error dropping table ${table}:`, err);
-    }
-  }
-
+  // If anything fails, the connection is closed without a commit,
+  // which leaves the old database unchanged
   try {
-    await handle("builds");
-    await run(`
+    db.exec("BEGIN TRANSACTION");
+    db.exec("PRAGMA user_version = 0");
+
+    db.exec(`
+        DROP TABLE IF EXISTS builds;
         CREATE TABLE builds
         (
             id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,8 +31,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("collections");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS collections;
         CREATE TABLE collections
         (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,8 +48,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("books");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS books;
         CREATE TABLE books
         (
             id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,8 +67,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("groups");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS groups;
         CREATE TABLE groups
         (
             id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,8 +76,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("tokens");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS tokens;
         CREATE TABLE tokens
         (
             id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -95,8 +85,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("books_groups");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS books_groups;
         CREATE TABLE books_groups
         (
             bookId  INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE,
@@ -108,8 +98,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("chapters");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS chapters;
         CREATE TABLE chapters
         (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,8 +111,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("collections_collections");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS collections_collections;
         CREATE TABLE collections_collections
         (
             collectionId    INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE,
@@ -135,8 +125,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("collections_books");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS collections_books;
         CREATE TABLE collections_books
         (
             collectionId INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE,
@@ -149,8 +139,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("books_chapters");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS books_chapters;
         CREATE TABLE books_chapters
         (
             bookId      INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE,
@@ -162,8 +152,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("questions");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS questions;
         CREATE TABLE questions
         (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -182,8 +172,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("users");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS users;
         CREATE TABLE users
         (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -197,8 +187,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("temporary_tokens");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS temporary_tokens;
         CREATE TABLE temporary_tokens
         (
             emailToken    TEXT PRIMARY KEY,
@@ -210,8 +200,8 @@ export const rebuildDatabase = async () => {
         ); 
     `);
 
-    await handle("users_books");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS users_books;
         CREATE TABLE users_books
         (
             userId      INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -222,8 +212,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("users_tokens");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS users_tokens;
         CREATE TABLE users_tokens
         (
             userId     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -233,8 +223,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("answers");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS answers;
         CREATE TABLE answers
         (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -249,8 +239,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("uploads");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS uploads;
         CREATE TABLE uploads
         (
             answerId INTEGER NOT NULL REFERENCES answers (id) ON DELETE CASCADE,
@@ -260,12 +250,12 @@ export const rebuildDatabase = async () => {
             UNIQUE (answerId, filename)
         );
     `);
-    await run(`
+    db.exec(`
         CREATE INDEX IF NOT EXISTS idx_uploads_answerId ON uploads(answerId);
     `);
 
-    await handle("inheritables");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS inheritables;
         CREATE TABLE inheritables
         (
             path        TEXT NOT NULL,
@@ -276,8 +266,8 @@ export const rebuildDatabase = async () => {
         )
     `);
 
-    await handle("loginmails");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS loginmails;
         CREATE TABLE loginmails
         (
             path        TEXT NOT NULL,
@@ -289,8 +279,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("book_admins");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS book_admins;
         CREATE TABLE book_admins
         (
             email       TEXT NOT NULL,
@@ -299,8 +289,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("collection_admins");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS collection_admins;
         CREATE TABLE collection_admins
         (
             email         TEXT NOT NULL,
@@ -309,8 +299,8 @@ export const rebuildDatabase = async () => {
         );
     `);
 
-    await handle("redirections");
-    await run(`
+    db.exec(`
+        DROP TABLE IF EXISTS redirections;
         CREATE TABLE redirections
         (
             path        TEXT NOT NULL,
@@ -319,8 +309,10 @@ export const rebuildDatabase = async () => {
             UNIQUE (path)
         );
     `);
+
+    db.exec("COMMIT");
   }
   finally {
-    conn.close();
+    db.close();
   }
 }
